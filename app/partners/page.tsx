@@ -14,7 +14,7 @@ import { useWorkspaceView } from '@/hooks/use-workspace-view';
 import { LeadDetailsDialog } from '@/components/LeadDetailsDialog';
 import { PartnerOwnerDialog } from '@/components/PartnerOwnerDialog';
 import { PartnerLeadTargets } from '@/components/PartnerLeadTargets';
-import { getLeadOwner, leadContactConflicts, leadConflictMessage, leadDetailsSchema, parseLeadCsv } from '@/lib/lead-details';
+import { leadContactConflicts, leadConflictMessage, leadDetailsSchema, parseLeadCsv } from '@/lib/lead-details';
 import { WorkspaceDialog } from '@/components/WorkspaceDialog';
 
 import React, { useState, useMemo, useRef } from 'react';
@@ -275,7 +275,6 @@ export default function PartnersPage() {
         { header: 'Intake', accessor: (s) => s.intake },
         { header: 'Lead Status', accessor: (s) => s.leadStatus },
         { header: 'Booking Status', accessor: (s) => s.bookingStatus },
-        { header: 'Lead Owner', accessor: (s) => getLeadOwner(s).name },
         { header: 'Sales Owner', accessor: (s) => s.salesOwnerName || 'Unassigned' },
         { header: 'Budget', accessor: (s) => `${s.currency || 'GBP'} ${s.budget}` },
         { header: 'Created Date', accessor: (s) => s.createdAt },
@@ -967,7 +966,6 @@ export default function PartnersPage() {
                       <tr role="row">
                         <th scope="col" className="py-3 px-4 font-bold">Student Name</th>
                         <th scope="col" className="py-3 px-4 font-bold">University &amp; City</th>
-                        <th scope="col" className="py-3 px-4 font-bold">Lead Owner</th>
                         <th scope="col" className="py-3 px-4 font-bold">Lead Status</th>
                         <th scope="col" className="py-3 px-4 font-bold">Booking Status</th>
                         <th scope="col" className="py-3 px-4 font-bold">Intake</th>
@@ -988,9 +986,6 @@ export default function PartnersPage() {
                           <td role="cell" data-label="City and university" className="py-3.5 px-4">
                             <div className="text-[#1A1A1A] font-medium">{lead.destinationCity}</div>
                             <div className="text-xs text-[#6B6860]">{lead.university}</div>
-                          </td>
-                          <td role="cell" data-label="Lead owner" className="py-3.5 px-4 font-bold text-[#1A1A1A]">
-                            {getLeadOwner(lead).name}
                           </td>
                           <td role="cell" data-label="Lead status" className="py-3.5 px-4">
                             <span className="inline-block px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800">
