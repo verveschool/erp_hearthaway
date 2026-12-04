@@ -1160,3 +1160,17 @@ nav[aria-label="Workspaces"] { flex-wrap: wrap; }
   .sales-leads-table :is(th, td) { padding-inline: 6px; overflow-wrap: normal; }
   .sales-leads-table td[data-column="city"] { overflow-wrap: normal; word-break: normal; }
 }
+
+@media (min-width: 64rem) {
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="student"] { width: 14%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="partner"] { width: 12%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="lead-owner"] { width: 11%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="follow-up"] { width: 7%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="sales-owner"] { width: 11%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="city"] { width: 8%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="pipeline"] { width: 12%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="priority"] { width: 8%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="created"] { width: 8%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="activity"] { width: 9%; }
+  .sales-leads-table thead th { overflow-wrap: normal; word-break: normal; }
+}
