@@ -172,8 +172,8 @@ service cloud.firestore {
     }
 
     function validPipelineStage(stage) {
-      return stage in ['New', 'No Response', 'Active', 'Qualified', 'Option Shared', 'Payment',
-        'Fulfilment', 'Short Stay', 'Closed Won', 'Disqualified', 'Cancelled'];
+      return stage in ['New', 'No Response', 'Active', 'Qualified', 'CAS/Visa Awaited', 'Option Shared', 'Payment',
+        'Fulfilment', 'Short Stay', 'Closed Won', 'Deferred', 'Disqualified', 'Cancelled'];
     }
 
     function canUpdateLead() {
