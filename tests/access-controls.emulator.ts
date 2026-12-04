@@ -41,7 +41,7 @@ async function run() {
     await setDoc(note, { activityType: 'Internal Note Added', description: 'Saved note', performedBy: { userId: manager.uid } });
     const notes = await getDocsFromServer(query(collection(db, 'activities'), where('activityType', '==', 'Internal Note Added')));
     assert.ok(notes.docs.some(entry => entry.id === note.id && entry.data().description === 'Saved note'));
-    for (const pipelineStage of ['No Response', 'Short Stay', 'Closed Won']) {
+    for (const pipelineStage of ['No Response', 'CAS/Visa Awaited', 'Deferred', 'Short Stay', 'Closed Won']) {
       await updateDoc(lead, { pipelineStage });
       assert.equal((await getDocFromServer(lead)).data()?.pipelineStage, pipelineStage);
     }
