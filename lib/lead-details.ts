@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { normalizeLeadPhone } from './lead-phone';
-import { SupportedCurrencies, type Student } from './types';
+import { StudentSchema, SupportedCurrencies, type Student } from './types';
 
 const requiredText = z.string().trim().min(1);
 export const contactEmail = (value: unknown) => typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -72,7 +72,10 @@ export function getLeadOwner(student: Pick<Student, 'leadOwnerId' | 'leadOwnerNa
   };
 }
 
+export type LeadEditDetails = LeadDetails & Partial<Pick<Student, 'priority'>>;
+
 export const leadEditSchema = leadDetailsSchema.extend({
+  priority: StudentSchema.shape.priority.unwrap().optional(),
   email: z.string().trim(),
   phone: z.string().trim(),
   whatsApp: z.string().trim().optional(),

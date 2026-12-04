@@ -1174,3 +1174,28 @@ nav[aria-label="Workspaces"] { flex-wrap: wrap; }
   .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="activity"] { width: 9%; }
   .sales-leads-table thead th { overflow-wrap: normal; word-break: normal; }
 }
+
+.lead-header-stage select {
+  field-sizing: content;
+  padding-inline: .5rem;
+  border-radius: .375rem;
+  background-color: var(--ha-selected);
+}
+.lead-header-stage .lead-field-status:empty { min-height: 0; }
+
+/* Keep the lead queue scannable beside the desktop detail panel. */
+.sales-pipeline-label { display: none; }
+
+.sales-lead-workspace:has(.sales-lead-divider) .sales-leads-table [data-column="priority"],
+.sales-lead-workspace:has(.sales-lead-divider) .sales-pipeline-control { display: none; }
+
+.sales-lead-workspace:has(.sales-lead-divider) .sales-leads-table [data-column="pipeline"] { display: table-cell; }
+.sales-lead-workspace:has(.sales-lead-divider) .sales-pipeline-label { display: inline; }
+.sales-lead-workspace:has(.sales-lead-divider) .sales-leads-table th[data-column="follow-up"] { width: 6rem; }
+
+@container sales-queue (width < 29rem) {
+  .sales-lead-workspace:has(.sales-lead-divider) .sales-leads-table :is(th, td) { padding-inline: .375rem; }
+  .sales-lead-workspace:has(.sales-lead-divider) .sales-leads-table th[data-column="student"] { width: 35%; }
+  .sales-lead-workspace:has(.sales-lead-divider) .sales-leads-table th[data-column="follow-up"] { width: 24%; }
+  .sales-lead-workspace:has(.sales-lead-divider) .sales-leads-table th[data-column="city"] { width: 17%; }
+}
