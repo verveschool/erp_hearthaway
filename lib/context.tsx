@@ -159,6 +159,7 @@ interface HearthAwayContextType {
       exitReason?: ExitReason;
       priority?: 'Low' | 'Medium' | 'High' | 'Urgent';
       nextFollowUpAt?: string;
+      followUpStage?: 'Follow-up 1' | 'Follow-up 2' | 'Follow-up 3' | '';
       notes?: string;
       propertyName?: string;
       providerType?: 'PBSA' | 'HMO' | 'Landlord';
@@ -1281,6 +1282,7 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
       exitReason?: ExitReason;
       priority?: 'Low' | 'Medium' | 'High' | 'Urgent';
       nextFollowUpAt?: string;
+      followUpStage?: 'Follow-up 1' | 'Follow-up 2' | 'Follow-up 3' | '';
       notes?: string;
       propertyName?: string;
       providerType?: 'PBSA' | 'HMO' | 'Landlord';
@@ -1305,6 +1307,7 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
       const auditFields = [
         ['pipelineStage', 'Pipeline Stage', 'pipeline', 'New'],
         ['priority', 'Priority', 'priority', 'Medium'],
+        ['followUpStage', 'Follow-up', 'follow-up', 'None'],
         ['accommodationStatus', 'Accommodation Status', 'Accommodation Status'],
         ['bookingStatus', 'Booking Status', 'Booking Status'],
         ['moveInStatus', 'Move-in Status', 'Move-in Status'],
