@@ -609,7 +609,7 @@ function StudentDetail({ student, embedded, onClose, registerLeaveGuard }: {
 
                   return (
                     <>
-                      {(['sales'] as const).map((kind) => {
+                      {(['lead', 'sales'] as const).map((kind) => {
                         const isSales = kind === 'sales';
                         const label = isSales ? 'Sales owner' : 'Lead owner';
                         const owner = isSales ? { id: student.salesOwnerId || '', name: student.salesOwnerName || 'Unassigned' } : getLeadOwner(student);
