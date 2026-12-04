@@ -58,7 +58,8 @@ export default function SalesPage() {
 
   const [searchQuery, setSearchQuery] = useWorkspaceView<string>(currentUser.uid, 'searchQuery', '');
   const [filterStage, setFilterStage] = useWorkspaceView<PipelineFilter>(currentUser.uid, 'filterStage', 'All');
-  const [filterLeadOwner, setFilterLeadOwner] = useWorkspaceView<string>(currentUser.uid, 'filterLeadOwner', 'All');
+  const [filterDate, setFilterDate] = useState('');
+  const [filterMonth, setFilterMonth] = useState('');
   const [filterSalesOwner, setFilterSalesOwner] = useWorkspaceView<string>(currentUser.uid, 'filterSalesOwner', 'All');
   const [filterPriority, setFilterPriority] = useWorkspaceView<string>(currentUser.uid, 'filterPriority', 'All');
   const [filterDestination, setFilterDestination] = useWorkspaceView<string>(currentUser.uid, 'filterDestination', 'All');
@@ -74,7 +75,7 @@ export default function SalesPage() {
   const filterToggle = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const stageControl = useRef<HTMLSelectElement>(null);
-  const activeFilters = [filterLeadOwner, filterSalesOwner, filterStage, filterPriority, filterDestination, filterPartner].filter(value => value !== 'All').length;
+  const activeFilters = [filterSalesOwner, filterStage, filterPriority, filterDestination, filterPartner, ...(filterDate ? [filterDate] : []), ...(filterMonth ? [filterMonth] : [])].filter(value => value !== 'All').length;
   const [showAddLeadModal, setShowAddLeadModal] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const leaveGuard = useRef<(() => boolean) | null>(null);
@@ -139,15 +140,16 @@ export default function SalesPage() {
         (phoneDigits !== undefined && parseLeadPhone(student.phone)?.digits.includes(phoneDigits));
 
       const matchStage = filterStage === 'All' || (student.pipelineStage || 'New') === filterStage;
-      const leadOwnerId = getLeadOwner(student).id;
       const salesOwnerId = student.salesOwnerId || '';
-      const matchLeadOwner = filterLeadOwner === 'All' || leadOwnerId === filterLeadOwner;
+      const created = new Date(student.createdAt);
+      const localDay = Number.isNaN(created.getTime()) ? '' : `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(created.getDate()).padStart(2, '0')}`;
+      const matchDate = (!filterDate || localDay === filterDate) && (!filterMonth || localDay.startsWith(filterMonth));
       const matchSalesOwner = filterSalesOwner === 'All' || salesOwnerId === filterSalesOwner;
       const matchPriority = filterPriority === 'All' || student.priority === filterPriority;
       const matchDest = filterDestination === 'All' || student.destinationCity?.trim() === filterDestination;
       const matchPartner = filterPartner === 'All' || (student.partnerId || '') === filterPartner;
 
-      return matchSearch && matchStage && matchLeadOwner && matchSalesOwner && matchPriority && matchDest && matchPartner;
+      return matchSearch && matchStage && matchDate && matchSalesOwner && matchPriority && matchDest && matchPartner;
     });
 
     return matchingStudents.sort((a, b) => {
@@ -176,7 +178,7 @@ export default function SalesPage() {
 
       return createdB - createdA;
     });
-  }, [visibleStudents, activities, searchQuery, filterStage, filterLeadOwner, filterSalesOwner, filterPriority, filterDestination, filterPartner, sortColumn, sortDirection]);
+  }, [visibleStudents, activities, searchQuery, filterStage, filterDate, filterMonth, filterSalesOwner, filterPriority, filterDestination, filterPartner, sortColumn, sortDirection]);
 
   const toggleSort = (column: 'createdAt' | 'lastActivity') => {
     if (sortColumn === column) {
@@ -197,7 +199,7 @@ export default function SalesPage() {
         { header: 'Phone', accessor: (s) => leadPhoneCsv(s.phone) },
         { header: 'Sourcing Partner', accessor: (s) => s.partnerName || s.partnerId },
         { header: 'Partner ID', accessor: (s) => s.partnerId },
-        { header: 'Lead Owner', accessor: (s) => getLeadOwner(s).name },
+        { header: 'Follow-up', accessor: (s) => s.followUpStage || '' },
         { header: 'Sales Owner', accessor: (s) => s.salesOwnerName || 'Unassigned' },
         { header: 'University', accessor: (s) => s.university },
         { header: 'Destination City', accessor: (s) => s.destinationCity },
@@ -300,7 +302,6 @@ export default function SalesPage() {
 
             <div id="sales-filter-fields" data-open={filtersOpen} className="sales-filter-fields">
               {[
-                { label: 'lead owner', value: filterLeadOwner, setValue: setFilterLeadOwner },
                 { label: 'sales owner', value: filterSalesOwner, setValue: setFilterSalesOwner },
               ].map(({ label, value, setValue }) => (
                 <select
@@ -316,6 +317,9 @@ export default function SalesPage() {
                   {salesUsers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName}</option>)}
                 </select>
               ))}
+
+              <input type="date" aria-label="Filter by lead creation day" value={filterDate} onChange={e => setFilterDate(e.target.value)} />
+              <input type="month" aria-label="Filter by lead creation month" value={filterMonth} onChange={e => setFilterMonth(e.target.value)} />
 
               {/* Lead Stage Filter */}
               <select
@@ -387,7 +391,7 @@ export default function SalesPage() {
                 <tr>
                   <th data-column="student" scope="col" className="py-3 font-bold">Student Name & ID</th>
                   <th data-column="partner" scope="col" className="py-3 font-bold">Sourcing Partner</th>
-                  <th data-column="lead-owner" scope="col" className="py-3 font-bold">Lead Owner</th>
+                  <th scope="col" className="py-3 font-bold">Follow-up</th>
                   <th data-column="sales-owner" scope="col" className="py-3 font-bold">Sales Owner</th>
                   <th data-column="city" scope="col" className="py-3 font-bold">City</th>
                   <th data-column="pipeline" scope="col" className="py-3 font-bold">Pipeline</th>
@@ -439,24 +443,11 @@ export default function SalesPage() {
                         <div className="font-mono text-xs text-[#6B6860]">{student.partnerId}</div>
                       </td>
 
-                      {/* Lead Owner with inline reassignment */}
-                      <td data-column="lead-owner" className="py-3.5" onClick={(e) => e.stopPropagation()}>
-                        <LeadFieldSelect
-                          aria-label={`Lead owner for ${student.fullName}`}
-                          value={getLeadOwner(student).id}
-                          onSave={(value) => {
-                            const newRep = salesUsers.find((su) => su.uid === value);
-                            return reassignLeadOwner(student.studentId, newRep?.uid || '', newRep?.displayName || '');
-                          }}
-                          className="rounded-md border border-[#E8E6E1] bg-[#FFFFFF] px-2 py-1 text-xs font-bold text-[#00319D] focus:outline-none focus:border-[#00319D] cursor-pointer"
-                        >
-                          <option value="">Unassigned</option>
-                          {!!getLeadOwner(student).id && !salesUsers.some((user) => user.uid === getLeadOwner(student).id) && <option value={getLeadOwner(student).id}>{getLeadOwner(student).name}</option>}
-                          {salesUsers.map((su) => (
-                            <option key={su.uid} value={su.uid}>
-                              {su.displayName}
-                            </option>
-                          ))}
+                      <td className="py-3.5" onClick={(e) => e.stopPropagation()}>
+                        <LeadFieldSelect aria-label={`Follow-up for ${student.fullName}`} value={student.followUpStage || ''}
+                          onSave={(value) => updateStudentDecoupledStatus(student.studentId, { followUpStage: value as '' | 'Follow-up 1' | 'Follow-up 2' | 'Follow-up 3' })}
+                          className="rounded-md border border-ha-line bg-white px-2 py-1 text-xs">
+                          <option value="">None</option><option>Follow-up 1</option><option>Follow-up 2</option><option>Follow-up 3</option>
                         </LeadFieldSelect>
                       </td>
 
