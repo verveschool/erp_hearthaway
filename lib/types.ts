@@ -8,18 +8,20 @@ export const PipelineStageSchema = z.enum([
   'No Response',
   'Active',
   'Qualified',
+  'CAS/Visa Awaited',
   'Option Shared',
   'Payment',
   'Fulfilment',
   'Short Stay',
   'Closed Won',
+  'Deferred',
   'Disqualified',
   'Cancelled',
 ]);
 export type PipelineStage = z.infer<typeof PipelineStageSchema>;
 
 export const PIPELINE_STAGES = PipelineStageSchema.options;
-export const PIPELINE_FLOW_STAGES = PIPELINE_STAGES.filter(stage => stage !== 'Disqualified' && stage !== 'Cancelled');
+export const PIPELINE_FLOW_STAGES = PIPELINE_STAGES.filter(stage => stage !== 'Disqualified' && stage !== 'Cancelled' && stage !== 'Deferred');
 
 export const ExitReasonSchema = z.enum([
   'No response',
@@ -144,6 +146,7 @@ export const StudentSchema = z.object({
   rentPaymentPeriod: z.enum(['Weekly', 'Monthly', 'Termly', 'Annual']).optional(),
   commissionable: z.boolean().optional(),
   nextFollowUpAt: z.string().optional(),
+  followUpStage: z.enum(['', 'Follow-up 1', 'Follow-up 2', 'Follow-up 3']).optional(),
   lastContactAt: z.string().optional(),
   lastActivityAt: z.string().optional(),
   firstContactAt: z.string().optional(),
