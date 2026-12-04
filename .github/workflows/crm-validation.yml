@@ -1,0 +1,20 @@
+name: CRM validation
+on:
+  pull_request:
+  push:
+    branches: [codex/shinrabansho-crm-improvements]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm run test:phone
+      - run: npm run test:search
