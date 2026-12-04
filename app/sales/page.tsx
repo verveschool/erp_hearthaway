@@ -323,8 +323,8 @@ export default function SalesPage() {
                 </select>
               ))}
 
-              <input type="date" aria-label="Filter by lead creation day" value={filterDate} onChange={e => setFilterDate(e.target.value)} />
-              <input type="month" aria-label="Filter by lead creation month" value={filterMonth} onChange={e => setFilterMonth(e.target.value)} />
+              <label className="sales-date-filter"><span>Created day</span><input type="date" aria-label="Filter by lead creation day" value={filterDate} onChange={e => { setFilterDate(e.target.value); if (e.target.value) setFilterMonth(''); }} /></label>
+              <label className="sales-date-filter"><span>Created month</span><input type="month" aria-label="Filter by lead creation month" value={filterMonth} onChange={e => { setFilterMonth(e.target.value); if (e.target.value) setFilterDate(''); }} /></label>
 
               {/* Lead Stage Filter */}
               <select
@@ -397,7 +397,7 @@ export default function SalesPage() {
                   <th data-column="student" scope="col" className="py-3 font-bold">Student Name & ID</th>
                   <th data-column="partner" scope="col" className="py-3 font-bold">Sourcing Partner</th>
                   <th data-column="lead-owner" scope="col" className="py-3 font-bold">Lead Owner</th>
-                  <th scope="col" className="py-3 font-bold">Follow-up</th>
+                  <th data-column="follow-up" scope="col" className="py-3 font-bold">Follow-up</th>
                   <th data-column="sales-owner" scope="col" className="py-3 font-bold">Sales Owner</th>
                   <th data-column="city" scope="col" className="py-3 font-bold">City</th>
                   <th data-column="pipeline" scope="col" className="py-3 font-bold">Pipeline</th>
@@ -470,11 +470,11 @@ export default function SalesPage() {
                         </LeadFieldSelect>
                       </td>
 
-                      <td className="py-3.5" onClick={(e) => e.stopPropagation()}>
+                      <td data-column="follow-up" className="py-3.5" onClick={(e) => e.stopPropagation()}>
                         <LeadFieldSelect aria-label={`Follow-up for ${student.fullName}`} value={student.followUpStage || ''}
                           onSave={(value) => updateStudentDecoupledStatus(student.studentId, { followUpStage: value as '' | 'Follow-up 1' | 'Follow-up 2' | 'Follow-up 3' })}
                           className="rounded-md border border-ha-line bg-white px-2 py-1 text-xs">
-                          <option value="">None</option><option>Follow-up 1</option><option>Follow-up 2</option><option>Follow-up 3</option>
+                          <option value="">None</option><option value="Follow-up 1">1st</option><option value="Follow-up 2">2nd</option><option value="Follow-up 3">3rd</option>
                         </LeadFieldSelect>
                       </td>
 

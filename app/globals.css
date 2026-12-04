@@ -1136,3 +1136,41 @@ nav[aria-label="Workspaces"] { flex-wrap: wrap; }
     padding-right: env(safe-area-inset-right, 0px);
   }
 }
+
+
+/* Sales filters: keep controls legible at every viewport. */
+.sales-date-filter { display: grid; gap: .2rem; min-width: 0; color: var(--ha-muted); font-size: .6875rem; font-weight: 600; }
+.sales-date-filter input { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--ha-control-line); border-radius: .5rem; background: white; padding: 0 .5rem; color: var(--ha-ink); font-size: .75rem; }
+.sales-date-filter input:focus-visible { outline: 2px solid var(--ha-blue); outline-offset: 2px; }
+.sales-filter-fields > select { min-height: 44px; }
+.sales-leads-table [data-column="follow-up"] { display: table-cell; }
+@media (min-width: 64rem) {
+  .sales-toolbar-fields { grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: start; }
+  .sales-search-field { grid-column: 1; grid-row: 1; }
+  .sales-desktop-add { grid-column: 2; grid-row: 1; height: 44px; }
+  .sales-desktop-export { grid-column: 3; grid-row: 1; height: 44px; }
+  .sales-filter-fields { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(6, minmax(0, 1fr)) 44px; align-items: end; }
+  .sales-filter-fields > select { max-width: none; }
+  .sales-leads-table th[data-column="follow-up"] { width: 7%; }
+}
+@media (max-width: 28.99rem) {
+  .sales-leads-table th[data-column="student"] { width: 44%; }
+  .sales-leads-table th[data-column="follow-up"] { width: 29%; }
+  .sales-leads-table th[data-column="city"] { width: 27%; }
+  .sales-leads-table :is(th, td) { padding-inline: 6px; overflow-wrap: normal; }
+  .sales-leads-table td[data-column="city"] { overflow-wrap: normal; word-break: normal; }
+}
+
+@media (min-width: 64rem) {
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="student"] { width: 14%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="partner"] { width: 12%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="lead-owner"] { width: 11%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="follow-up"] { width: 7%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="sales-owner"] { width: 11%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="city"] { width: 8%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="pipeline"] { width: 12%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="priority"] { width: 8%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="created"] { width: 8%; }
+  .sales-lead-workspace:not(:has(.sales-lead-divider)) .sales-leads-table th[data-column="activity"] { width: 9%; }
+  .sales-leads-table thead th { overflow-wrap: normal; word-break: normal; }
+}
