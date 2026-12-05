@@ -27,6 +27,7 @@ export default function HomePage() {
   const router = useRouter();
   const {
     currentUser,
+    internalRole,
     authInitialized,
     canAccessRoute,
     isAuthenticated,
@@ -48,11 +49,11 @@ export default function HomePage() {
   const [resetSuccess, setResetSuccess] = useState(false);
 
   const pendingRedirect = useRef('');
+  const targetRoute = getDashboardForRole(internalRole || currentUser.role);
 
   // If already authenticated, redirect directly to the user's designated workspace
   useEffect(() => {
     if (authInitialized && isAuthenticated && currentUser?.uid) {
-      const targetRoute = getDashboardForRole(currentUser.role);
       const requested = new URLSearchParams(window.location.search).get('returnTo');
       const workspaces = ['/sales', '/activity', '/payments', '/bookings', '/commission', '/management', '/archive', '/partners'];
       if (!canAccessRoute(targetRoute).allowed) return;
@@ -62,7 +63,7 @@ export default function HomePage() {
         window.location.replace(destination);
       }
     }
-  }, [authInitialized, isAuthenticated, currentUser, router, canAccessRoute]);
+  }, [authInitialized, isAuthenticated, currentUser.uid, canAccessRoute, targetRoute]);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,7 +110,6 @@ export default function HomePage() {
 
   // If already authenticated, render a minimal redirect view
   if (isAuthenticated && currentUser?.uid) {
-    const targetRoute = getDashboardForRole(currentUser.role);
     return (
       <div className="min-h-[75vh] flex items-center justify-center px-4">
         <div className="ha-auth-card w-full max-w-md rounded-2xl border border-[#E8E6E1] bg-[#FFFFFF] p-8 text-center space-y-4 shadow-xs">
@@ -213,7 +213,7 @@ export default function HomePage() {
 
             <div className="text-center">
               <Link href="/sign-up" className="inline-block rounded px-2 py-1.5 text-xs font-semibold text-ha-blue hover:underline">
-                Create a partner account
+                Sign up
               </Link>
             </div>
           </form>

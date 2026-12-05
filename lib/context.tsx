@@ -348,6 +348,7 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
         }
         previousUid = uid;
         setFirebaseSessionUid(null);
+        setAssignment(undefined);
         setStudents([]);
         setPartners([]);
         setBookings([]);
@@ -426,7 +427,9 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!firebaseSessionUid) return;
     const uid = firebaseSessionUid;
-    const stopAssignment = onSnapshot(doc(db, 'roleAssignments', uid), snapshot => {
+    const stopAssignment = onSnapshot(doc(db, 'roleAssignments', uid), { includeMetadataChanges: true }, snapshot => {
+      // An admin can change the account type while this browser is signed out.
+      if (snapshot.metadata.fromCache || auth.currentUser?.uid !== uid) return;
       setAssignment({ uid, role: snapshot.data()?.role });
     });
     const stopProfile = onSnapshot(doc(db, 'users', uid), snapshot => {
