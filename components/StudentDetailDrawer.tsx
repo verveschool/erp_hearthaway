@@ -546,6 +546,20 @@ function StudentDetail({ student, embedded, onClose, registerLeaveGuard }: {
     setArchivingLeadId(student.studentId);
   }
 
+  const pipelineStageField = (
+    <label className={embedded ? "lead-header-stage min-w-0" : "grid min-w-0 content-start gap-0.5 text-xs text-ha-secondary"}>
+      <span className={embedded ? "sr-only" : "shrink-0"}>Pipeline stage</span>
+      <LeadFieldSelect
+        aria-label="Pipeline Stage"
+        value={student.pipelineStage || 'New'}
+        onSave={(value) => updateStudentDecoupledStatus(student.studentId, { pipelineStage: value as NonNullable<Student['pipelineStage']> })}
+        className="w-full min-w-0 bg-transparent text-sm font-semibold text-[#00319D] focus-visible:outline-ha-blue cursor-pointer"
+      >
+        {PIPELINE_STAGES.map(stage => <option key={stage} value={stage}>{stage}</option>)}
+      </LeadFieldSelect>
+    </label>
+  );
+
   return (
     <>
     <LeadDetailSurface embedded={embedded} label="Student details" onClose={requestClose}>
@@ -556,7 +570,10 @@ function StudentDetail({ student, embedded, onClose, registerLeaveGuard }: {
           <div className="border-b border-[#E8E6E1] px-6 py-4 bg-[#F7F6F3]">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="break-words text-xl font-bold text-ha-ink">{student.fullName}</h2>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h2 className="min-w-0 break-words text-xl font-bold text-ha-ink">{student.fullName}</h2>
+                  {embedded && pipelineStageField}
+                </div>
                 <p className="mt-1 text-xs text-ha-secondary">{student.studentId}</p>
               </div>
               <div className="lead-header-tools" role="group" aria-label="Lead actions" onKeyDown={event => {
@@ -631,33 +648,23 @@ function StudentDetail({ student, embedded, onClose, registerLeaveGuard }: {
                       })}
 
 
-                      {/* Pipeline Stage */}
-                      <label className="grid min-w-0 content-start gap-0.5 text-xs text-ha-secondary">
-                        <span className="shrink-0">Pipeline stage</span>
-                        <LeadFieldSelect
-                          aria-label="Pipeline Stage"
-                          value={student.pipelineStage || 'New'}
-                          onSave={(value) => updateStudentDecoupledStatus(student.studentId, { pipelineStage: value as NonNullable<Student['pipelineStage']> })}
-                          className="w-full min-w-0 bg-transparent text-sm font-semibold text-[#00319D] focus-visible:outline-ha-blue cursor-pointer"
-                        >
-                          {PIPELINE_STAGES.map(stage => <option key={stage} value={stage}>{stage}</option>)}
-                        </LeadFieldSelect>
-                      </label>
-                      {/* Priority */}
-                      <label className="grid min-w-0 content-start gap-0.5 text-xs text-ha-secondary">
-                        <span className="shrink-0">Priority</span>
-                        <LeadFieldSelect
-                          aria-label="Priority"
-                          value={student.priority || 'Medium'}
-                          onSave={(value) => updateStudentDecoupledStatus(student.studentId, { priority: value as NonNullable<Student['priority']> })}
-                          className="w-full min-w-0 bg-transparent text-sm font-semibold text-[#00319D] focus-visible:outline-ha-blue cursor-pointer"
-                        >
-                          <option>Urgent</option>
-                          <option>High</option>
-                          <option>Medium</option>
-                          <option>Low</option>
-                        </LeadFieldSelect>
-                      </label>
+                      {!embedded && pipelineStageField}
+                      {!embedded && (
+                        <label className="grid min-w-0 content-start gap-0.5 text-xs text-ha-secondary">
+                          <span className="shrink-0">Priority</span>
+                          <LeadFieldSelect
+                            aria-label="Priority"
+                            value={student.priority || 'Medium'}
+                            onSave={(value) => updateStudentDecoupledStatus(student.studentId, { priority: value as NonNullable<Student['priority']> })}
+                            className="w-full min-w-0 bg-transparent text-sm font-semibold text-[#00319D] focus-visible:outline-ha-blue cursor-pointer"
+                          >
+                            <option>Urgent</option>
+                            <option>High</option>
+                            <option>Medium</option>
+                            <option>Low</option>
+                          </LeadFieldSelect>
+                        </label>
+                      )}
                     </>
                   );
                 })()}
@@ -1763,7 +1770,7 @@ function StudentDetail({ student, embedded, onClose, registerLeaveGuard }: {
 
       {/* ========================================================= */}
       {editingLeadId === student.studentId && (
-        <LeadDetailsDialog title="Edit lead details" lead={student} onClose={() => setEditingLeadId(null)}
+        <LeadDetailsDialog title="Edit lead details" lead={student} editPriority={embedded} onClose={() => setEditingLeadId(null)}
           onSave={(details) => editLeadDetails(student.studentId, details)} />
       )}
 

@@ -2,8 +2,8 @@
 
 import { useState, useRef, type FormEvent } from 'react';
 import { WorkspaceDialog } from './WorkspaceDialog';
-import { leadDetailsSchema, leadEditSchema, type LeadDetails } from '@/lib/lead-details';
-import { SupportedCurrencies, type Partner, type Student } from '@/lib/types';
+import { leadDetailsSchema, leadEditSchema, type LeadEditDetails } from '@/lib/lead-details';
+import { StudentSchema, SupportedCurrencies, type Partner, type Student } from '@/lib/types';
 
 const coreFields = [
   ['fullName', 'Full name', 'text'], ['email', 'Email', 'email'], ['phone', 'Phone', 'tel'],
@@ -22,18 +22,20 @@ const extraFields = [
 
 const fieldStyle = 'mt-1 w-full rounded-lg border border-ha-line px-3 py-2 text-sm';
 
-export function LeadDetailsDialog({ title, lead, partners, requirePartner = false, onClose, onSave }: {
+export function LeadDetailsDialog({ title, lead, partners, requirePartner = false, editPriority = false, onClose, onSave }: {
   title: string;
   lead?: Student;
   partners?: Partner[];
   requirePartner?: boolean;
+  editPriority?: boolean;
   onClose: () => void;
-  onSave: (details: LeadDetails, partnerId?: string) => Promise<void>;
+  onSave: (details: LeadEditDetails, partnerId?: string) => Promise<void>;
 }) {
   const [saving, setSaving] = useState(false);
   const running = useRef(false);
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [initialPriority] = useState(() => editPriority && lead ? lead.priority || 'Medium' : undefined);
   const dismiss = () => {
     if (running.current || (dirty && !window.confirm('Discard unsaved lead details?'))) return;
     onClose();
@@ -47,6 +49,7 @@ export function LeadDetailsDialog({ title, lead, partners, requirePartner = fals
     const fields = Object.fromEntries([...coreFields, ...extraFields].map(([key]) => [key, read(key)]));
     const result = (lead ? leadEditSchema : leadDetailsSchema).safeParse({
       ...fields, email: read('email').toLowerCase(), notes: read('notes'), currency: read('currency'),
+      priority: initialPriority && read('priority') !== initialPriority ? read('priority') : undefined,
       budget: read('budget') ? Number(read('budget')) : undefined,
       occupants: read('occupants') ? Number(read('occupants')) : undefined,
     });
@@ -90,6 +93,13 @@ export function LeadDetailsDialog({ title, lead, partners, requirePartner = fals
                 {SupportedCurrencies.map((value) => <option key={value}>{value}</option>)}
               </select>
             </label>
+            {initialPriority && (
+              <label className="text-sm font-medium">Priority
+                <select name="priority" aria-label="Priority" defaultValue={initialPriority} className={fieldStyle}>
+                  {StudentSchema.shape.priority.unwrap().options.map((value) => <option key={value}>{value}</option>)}
+                </select>
+              </label>
+            )}
             {partners && (
               <label className="text-sm font-medium">Sourcing partner
                 <select name="partnerId" className={fieldStyle} defaultValue={requirePartner ? "" : "direct"} required={requirePartner}>

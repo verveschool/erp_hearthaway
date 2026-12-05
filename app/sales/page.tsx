@@ -500,15 +500,18 @@ export default function SalesPage() {
                         {student.destinationCity}
                       </td>
 
-                      <td data-column="pipeline" className="py-3.5" onClick={(e) => e.stopPropagation()}>
-                        <LeadFieldSelect
-                          aria-label={`Pipeline stage for ${student.fullName}`}
-                          value={student.pipelineStage || 'New'}
-                          onSave={(value) => updateStudentDecoupledStatus(student.studentId, { pipelineStage: value as PipelineStage })}
-                          className="rounded-md border border-[#E8E6E1] bg-white px-2 py-1 text-xs font-bold text-[#00319D] focus:border-[#00319D] focus:outline-none"
-                        >
-                          {PIPELINE_STAGES.map(stage => <option key={stage} value={stage}>{stage}</option>)}
-                        </LeadFieldSelect>
+                      <td data-column="pipeline" className="py-3.5">
+                        <span className="sales-pipeline-label font-semibold text-ha-blue">{student.pipelineStage || 'New'}</span>
+                        <div className="sales-pipeline-control" onClick={(event) => event.stopPropagation()}>
+                          <LeadFieldSelect
+                            aria-label={`Pipeline stage for ${student.fullName}`}
+                            value={student.pipelineStage || 'New'}
+                            onSave={(value) => updateStudentDecoupledStatus(student.studentId, { pipelineStage: value as PipelineStage })}
+                            className="rounded-md border border-[#E8E6E1] bg-white px-2 py-1 text-xs font-bold text-[#00319D] focus:border-[#00319D] focus:outline-none"
+                          >
+                            {PIPELINE_STAGES.map(stage => <option key={stage} value={stage}>{stage}</option>)}
+                          </LeadFieldSelect>
+                        </div>
                       </td>
 
                       <td data-column="priority" className="py-3.5" onClick={(e) => e.stopPropagation()}>

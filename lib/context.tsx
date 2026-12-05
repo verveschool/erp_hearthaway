@@ -33,7 +33,7 @@ import {
   INITIAL_ACTIVITIES,
 } from './mock-data';
 import { normalizeLeadPhone } from './lead-phone';
-import { getLeadOwner, intakeKey, leadConflictMessage, leadContactConflicts, leadDetailsSchema, leadEditSchema, type LeadDetails } from './lead-details';
+import { getLeadOwner, intakeKey, leadConflictMessage, leadContactConflicts, leadDetailsSchema, leadEditSchema, type LeadDetails, type LeadEditDetails } from './lead-details';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import {
   GoogleAuthProvider,
@@ -138,7 +138,7 @@ interface HearthAwayContextType {
   reassignPartnerPortfolioOwner: (partnerId: string, newOwnerId: string, newOwnerName: string) => Promise<void>;
   reassignLeadOwner: (studentId: string, ownerId: string, ownerName: string) => Promise<void>;
   assignSalesOwner: (studentId: string, ownerId: string, ownerName: string) => Promise<void>;
-  editLeadDetails: (studentId: string, details: LeadDetails) => Promise<void>;
+  editLeadDetails: (studentId: string, details: LeadEditDetails) => Promise<void>;
   archiveLead: (studentId: string, reason: string) => Promise<void>;
   leadOperationsRole: string;
   internalRole: 'admin' | 'management' | '';
@@ -1193,8 +1193,9 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
     });
   };
 
-  const editLeadDetails = async (studentId: string, details: LeadDetails) => {
-    const { fullName, ...fields } = leadEditSchema.parse(details);
+  const editLeadDetails = async (studentId: string, details: LeadEditDetails) => {
+    const { fullName, priority, ...fields } = leadEditSchema.parse(details);
+    if (priority && !internalRole) throw new Error('You cannot edit lead priority.');
     const [firstName, ...names] = fullName.split(/\s+/);
     const lead = students.find((entry) => entry.studentId === studentId);
     if (!lead) throw new Error('This lead is no longer active.');
@@ -1231,10 +1232,24 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
       };
       const changed = Object.fromEntries(Object.entries(updates).filter(([key, value]) =>
         value !== undefined && value !== current[key as keyof Student]));
-      if (!Object.keys(changed).length) return;
-      const activity = buildActivity(studentId, 'Lead Details Updated', `Edited fields: ${Object.keys(changed).join(', ')}.`);
-      transaction.update(reference, { ...changed, updatedAt: activity.timestamp });
-      writeActivity(transaction, db, activity, lead.id);
+      const changedFields = Object.keys(changed);
+      const previousPriority = current.priority || 'Medium';
+      const priorityChanged = priority !== undefined && priority !== previousPriority;
+      if (!changedFields.length && !priorityChanged) return;
+      if (changedFields.length) {
+        const activity = buildActivity(studentId, 'Lead Details Updated', `Edited fields: ${changedFields.join(', ')}.`);
+        writeActivity(transaction, db, activity, lead.id);
+      }
+      if (priorityChanged) {
+        const activity = buildActivity(studentId, 'Priority Change',
+          `Changed priority from "${previousPriority}" to "${priority}"`, previousPriority, priority);
+        writeActivity(transaction, db, activity);
+      }
+      transaction.update(reference, {
+        ...changed,
+        ...(priorityChanged ? { priority } : {}),
+        updatedAt: new Date().toISOString(),
+      });
       transaction.set(intakeLock, { updatedAt: serverTimestamp() });
     });
   };
