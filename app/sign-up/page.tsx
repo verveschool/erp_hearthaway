@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useHearthAway } from '@/lib/context';
 import { UserRole } from '@/lib/types';
 import { auth } from '@/lib/firebase';
+import { FirebaseError } from 'firebase/app';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import {
   Lock,
@@ -87,8 +88,12 @@ export default function SignUpPage() {
         const dest = getDashboardForRole(newUser.role);
         router.push(dest);
       }, 1800);
-    } catch (err) {
-      setErrorMessage('Server error validating authorization. Please try again.');
+    } catch (error) {
+      if (error instanceof FirebaseError && error.code === 'auth/email-already-in-use') {
+        setErrorMessage('An account already exists for this email. Sign in or reset your password.');
+      } else {
+        setErrorMessage('We couldn’t create your account. Please try again.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -180,7 +185,10 @@ export default function SignUpPage() {
                     type="email"
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setErrorMessage('');
+                    }}
                     className="w-full rounded-lg border border-[#E8E6E1] bg-[#FFFFFF] pl-9 pr-3 py-2 text-xs text-[#1A1A1A] focus:border-[#00319D] focus:ring-1 focus:ring-[#00319D] focus:outline-hidden transition-all"
                   />
                 </div>
