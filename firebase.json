@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "source": "functions/trustpilot",
+    "codebase": "trustpilot",
+    "ignore": ["node_modules", ".git", "*.log", ".env.example", "test"]
+  }
+}
