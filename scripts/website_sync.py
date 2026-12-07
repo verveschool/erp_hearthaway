@@ -1,0 +1,144 @@
+"""Import HearthAway website activity. Run with --apply to commit changes."""
+import argparse
+from collections import Counter
+from datetime import datetime, timezone
+import json
+import os
+import re
+import secrets
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+
+def rows(kind):
+    offset = 0
+    while True:
+        query = urlencode(dict(kind=f"eq.{kind}", order="source_id", limit=200, offset=offset))
+        url = os.environ["WEBSITE_SUPABASE_URL"].rstrip("/") + "/rest/v1/erp_student_activity?" + query
+        key = os.environ["WEBSITE_SUPABASE_SERVICE_KEY"]
+        with urlopen(Request(url, headers={"apikey": key, "Authorization": "Bearer " + key}), timeout=30) as res:
+            page = json.load(res)
+        if not page:
+            return
+        yield from page
+        offset += len(page)
+
+
+def identity(data):
+    return ((data.get("email") or "").strip().casefold(), re.sub(r"\D", "", data.get("phone") or ""))
+
+
+def match(contact, leads, account):
+    email, phone = identity(contact)
+    hits = []
+    for lead in leads:
+        other_email, other_phone = identity(lead)
+        linked = account and lead.get("websiteAccountId") == account
+        if linked or (email and email == other_email) or (phone and phone == other_phone):
+            if lead.get("websiteAccountId") and account and lead["websiteAccountId"] != account:
+                return "review", None
+            if not linked and (not email or email != other_email or not phone or phone != other_phone):
+                return "review", None
+            if lead.get("archivalStatus") == "Archived":
+                return "review", None
+            hits.append(lead)
+    if len(hits) > 1 or (not hits and not (email or phone)):
+        return "review", None
+    return ("linked", hits[0]) if hits else ("new", None)
+
+
+def import_all(db, apply):
+    from google.cloud import firestore
+    profiles = {}
+    totals = Counter()
+    lock = db.document("leadOperations/intake")
+
+    @firestore.transactional
+    def persist(tx, row):
+        kind, source, account = row["kind"], row["source_id"], row["account_id"]
+        details = row["details"]
+        ref = db.collection("websiteContacts" if kind == "profile" else "websiteActivity").document(kind + "-" + source)
+        current = ref.get(transaction=tx).to_dict() or {}
+        if current.get("source") == row and current.get("state") != "review":
+            return "current"
+        if kind == "profile":
+            if apply:
+                tx.set(ref, {"source": row, "state": "contact"})
+            return "contact"
+        lock.get(transaction=tx)
+        profile = profiles.get(account, {})
+        contact = {**profile, **{k: v for k, v in details.items() if v}}
+        collection = db.collection("students")
+        previous = current.get("leadId")
+        if previous:
+            snap = collection.document(previous).get(transaction=tx)
+            lead = snap.to_dict()
+            state = "linked" if lead else "review"
+            lead_id = previous if lead else None
+        else:
+            leads = [dict(s.to_dict(), id=s.id) for s in collection.stream(transaction=tx)]
+            state, lead = match(contact, leads, account)
+            lead_id = lead["id"] if lead else None
+        if state == "new":
+            lead_ref = collection.document()
+            lead_id = lead_ref.id
+            used = {item.get("studentId") for item in leads}
+            year = datetime.now(timezone.utc).year
+            while True:
+                number = f"HA-{year}-{100000 + secrets.randbelow(900000)}"
+                if number not in used:
+                    break
+            first, last = contact.get("first_name") or "", contact.get("last_name") or ""
+            created = details.get("created_at") or row["updated_at"]
+            lead = dict(id=lead_id, studentId=number, firstName=first, lastName=last,
+                        fullName=" ".join(filter(None, [first,last])) or contact.get("email") or contact.get("phone"),
+                        email=contact.get("email") or "", phone=contact.get("phone") or "",
+                        whatsApp=contact.get("phone") or "", leadSource="Website", partnerId="direct",
+                        destinationCountry=contact.get("country") or "", destinationCity=contact.get("city") or "",
+                        university=contact.get("university") or "", accommodationPreference=contact.get("accommodation_preference") or "",
+                        course="", intake="", nationality="", currentCountry="", moveInDate="", moveOutDate="",
+                        budget=0, currency="GBP", preferredRoom="", occupants=1, passportStatus="Pending Verification",
+                        accommodationStatus="Requirement Pending", bookingStatus="Not Started",
+                        moveInStatus="Upcoming", commissionStatus="Pending", salesOwnerId="", leadOwnerId="",
+                        leadOwnerName="Unassigned", salesOwnerName="Unassigned", partnerName="Direct",
+                        pipelineStage="New", priority="Medium", leadStatus="New", archivalStatus="Active",
+                        createdAt=created, updatedAt=created, notes=details.get("message") or "")
+            if apply:
+                tx.create(lead_ref, lead)
+        if apply:
+            if lead_id:
+                activity_id = f"website-{kind}-{source}"
+                labels = ("enquiry_type", "room_slug", "status", "country", "city", "university",
+                          "move_in_window", "stay_duration", "budget_range", "accommodation_preference",
+                          "priorities", "message")
+                description = "\n".join(f"{k.replace('_', ' ').title()}: {details[k]}" for k in labels if details.get(k))
+                timestamp = datetime.fromisoformat(details["created_at"].replace("Z", "+00:00"))
+                tx.set(db.collection("activities").document(activity_id), {
+                    "id": activity_id, "activityId": activity_id, "studentId": lead["studentId"],
+                    "leadDocumentId": lead_id, "timestamp": timestamp.strftime("%d %b %Y, %H:%M"),
+                    "performedBy": {"userId": "website-sync", "name": "HearthAway website", "role": "system"},
+                    "activityType": f"Website {kind}", "description": description,
+                })
+            if lead_id and account:
+                tx.set(collection.document(lead_id), {"websiteAccountId": account}, merge=True)
+            if state == "new" or (state == "linked" and account):
+                tx.set(lock, {"updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
+            tx.set(ref, {"source": row, "state": state, "leadId": lead_id})
+        return state
+
+    for kind in ("profile", "enquiry", "booking"):
+        for row in rows(kind):
+            if kind == "profile":
+                profiles[row["account_id"]] = row["details"]
+            totals[persist(db.transaction(), row)] += 1
+    print(json.dumps(totals, sort_keys=True))
+
+
+if __name__ == "__main__":
+    from google.cloud import firestore
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args()
+    with open("firebase-applet-config.json") as f:
+        config = json.load(f)
+    import_all(firestore.Client(project=config["projectId"], database=config["firestoreDatabaseId"]), args.apply)
