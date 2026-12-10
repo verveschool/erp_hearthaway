@@ -5,11 +5,13 @@ import { matchesSearch } from '@/lib/utils';
 
 import { useWorkspaceView } from '@/hooks/use-workspace-view';
 
+import { PhoneReminderSetting } from '@/components/PhoneReminderSetting';
+import { FollowUpReminders } from '@/components/FollowUpReminders';
 import { LeadFieldSelect } from '@/components/LeadFieldSelect';
 import { LeadDetailsDialog } from '@/components/LeadDetailsDialog';
 import { getLeadOwner } from '@/lib/lead-details';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useHearthAway } from '@/lib/context';
 import { ArrowUpDown, Download, ListFilter, Plus, Search } from 'lucide-react';
@@ -84,6 +86,19 @@ export default function SalesPage() {
   const selectedTrigger = useRef<HTMLButtonElement | null>(null);
   const isMobile = useIsMobile();
   const openStudentId = students.some((student) => student.studentId === selectedStudentId) ? selectedStudentId : null;
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const id = url.searchParams.get('followUp');
+    if (!id || !leadOperationsRole || !students.length) return;
+    const frame = requestAnimationFrame(() => {
+      url.searchParams.delete('followUp');
+      window.history.replaceState(window.history.state, '', url);
+      const lead = students.find(student => student.studentId === id);
+      if (lead && getLeadOwner(lead).id === currentUser.uid) setSelectedStudentId(id);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [students, currentUser.uid, leadOperationsRole]);
 
   function openStudent(id: string, trigger: HTMLButtonElement | null) {
     if (id === openStudentId || leaveGuard.current?.() === false) return;
@@ -387,6 +402,9 @@ export default function SalesPage() {
           </div>
         </div>
       </div>
+
+      {leadOperationsRole && <PhoneReminderSetting key={currentUser.uid} uid={currentUser.uid} />}
+      {leadOperationsRole && <FollowUpReminders students={visibleStudents} uid={currentUser.uid} openStudent={openStudent} />}
 
       <div className="sales-page-content">
         <SalesLeadWorkspace key={currentUser.uid} studentId={openStudentId} userId={currentUser.uid} onClose={closeStudent} registerLeaveGuard={registerLeaveGuard}>

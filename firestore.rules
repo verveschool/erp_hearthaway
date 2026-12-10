@@ -85,6 +85,19 @@ service cloud.firestore {
         && resource.data.get('portfolioOwnerId', '') == request.auth.uid;
     }
 
+    match /phoneReminderDevices/{device} {
+      allow get: if isInternal() && (resource == null || resource.data.uid == request.auth.uid);
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create, update: if isInternal() && device.matches('[0-9a-f]{64}')
+        && request.resource.data.keys().hasOnly(['uid', 'token', 'enabledAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.token is string && request.resource.data.token.size() > 0
+        && request.resource.data.token.size() <= 4096
+        && ((resource == null && request.resource.data.enabledAt == request.time)
+          || (resource != null && resource.data.uid == request.auth.uid
+              && request.resource.data.enabledAt == resource.data.enabledAt));
+    }
+
     match /leadOperations/intake {
       allow read: if isSignedIn();
       allow create, update: if isSignedIn()
