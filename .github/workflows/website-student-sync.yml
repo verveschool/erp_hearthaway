@@ -1,0 +1,40 @@
+name: Sync website student activity
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        type: boolean
+        description: Write changes to the ERP
+        default: false
+  schedule:
+    - cron: '13,43 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: website-student-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || vars.WEBSITE_SYNC_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install google-cloud-firestore==2.21.0
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.WEBSITE_SYNC_FIREBASE_CREDENTIALS }}
+      - name: Import website activity
+        env:
+          WEBSITE_SUPABASE_URL: ${{ vars.WEBSITE_SUPABASE_URL }}
+          WEBSITE_SUPABASE_SERVICE_KEY: ${{ secrets.WEBSITE_SUPABASE_SERVICE_KEY }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        run: |
+          if [ "$APPLY" = "true" ]; then
+            python scripts/website_sync.py --apply
+          else
+            python scripts/website_sync.py
+          fi
