@@ -963,7 +963,8 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
         assignedSalesExecutiveId: ownerId, assignedSalesExecutiveName: nextName,
       };
       transaction.update(reference, { ...changes, updatedAt: activity.timestamp });
-      writeActivity(transaction, db, activity);
+      const assignment = { ...activity, assignedToUid: ownerId };
+      writeActivity(transaction, db, assignment, reference.id);
     });
   };
 
