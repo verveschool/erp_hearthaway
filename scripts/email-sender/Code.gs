@@ -11,12 +11,11 @@ function checkProduction() {
 }
 function staff_(){
   const directory = new Set(readRows_('leadOwnerDirectory',['displayName']).filter(x=>!/^QA\b|\btest\b/i.test(x.displayName)).map(x=>x.docId));
-  const profiles = readRows_('users',['role','status','isApproved','deletedAt','email','partnerId','partnerName']);
+  const profiles = readRows_('users',['role','status','isApproved','deletedAt','email']);
   const roles = new Map(readRows_('roleAssignments',['role']).map(p=>[p.docId,p.role]));
-  // A partner association overrides any staff role. Missing partner data must abort the run.
+  // Missing partner data must abort the run.
   const partners = readRows_('partners',['accountUid','email']);
   if (!partners.length) throw Error('Cannot verify partner exclusions');
-  const blocked = new Set(partners.map(x=>x.accountUid).filter(Boolean));
   const mailbox = value => {
     const address = String(value || '').trim().toLowerCase().replace(/@googlemail[.]com$/, '@gmail.com');
     const parts = address.split('@');
@@ -24,19 +23,25 @@ function staff_(){
     const local = parts[0].split('+')[0];
     return (parts[1]==='gmail.com' ? local.replace(/[.]/g,'') : local) + '@' + parts[1];
   };
-  const denied = new Set(partners.map(x=>mailbox(x.email)));
-  for (const p of profiles) {
-    if (p.partnerId || p.partnerName || p.role==='partner' || roles.get(p.docId)==='partner' || blocked.has(p.docId)) {
-      blocked.add(p.docId);
-      denied.add(mailbox(p.email));
-    }
+  // A role change can leave the same UID and email on an old partner record.
+  // Only exempt that specific pair if both sources now identify internal staff.
+  const internal = p => ['admin','management'].includes(p.role) &&
+    ['admin','management'].includes(roles.has(p.docId) ? roles.get(p.docId) : p.role);
+  const current = new Map(profiles.filter(internal).map(p=>[p.docId,mailbox(p.email)]));
+  const denied = new Set();
+  for(const partner of partners){
+    const address=mailbox(partner.email);
+    if(!partner.accountUid || current.get(partner.accountUid)!==address) denied.add(address);
+  }
+  for(const p of profiles){
+    if (!internal(p)) denied.add(mailbox(p.email));
   }
   const staff = new Map(), seen = new Set();
   for(const p of profiles){
     if(!directory.has(p.docId) || p.deletedAt || p.isApproved===false || (p.status||'approved')!=='approved' || !['management','admin'].includes(roles.get(p.docId)||p.role)) continue;
     const email = String(p.email||'').trim().toLowerCase();
     if(!/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email) || /^(qa[.+_-]|test[.+_-])|@example\.|\.invalid$/.test(email)) continue;
-    if(blocked.has(p.docId) || denied.has(mailbox(email))) continue;
+    if(!internal(p) || denied.has(mailbox(email))) continue;
     if(seen.has(email)) throw Error('Duplicate staff address');
     seen.add(email); staff.set(p.docId,email);
   }
