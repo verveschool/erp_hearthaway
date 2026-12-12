@@ -39,7 +39,7 @@ def match(contact, leads, account):
                 return "review", None
             if not linked and (not email or email != other_email or not phone or phone != other_phone):
                 return "review", None
-            if lead.get("archivalStatus") == "Archived":
+            if lead.get("archivalStatus") in ("Archived", "Flagged For Archival") or lead.get("isTestRecord"):
                 return "review", None
             hits.append(lead)
     if len(hits) > 1 or (not hits and not (email or phone)):
@@ -47,38 +47,56 @@ def match(contact, leads, account):
     return ("linked", hits[0]) if hits else ("new", None)
 
 
+def resolve_activity(contact, account, profiles, leads, previous):
+    # A guest who shares a profile identifier has not proved account ownership.
+    if not account:
+        email, phone = identity(contact)
+        for profile in profiles.values():
+            profile_email, profile_phone = identity(profile)
+            if (email and email == profile_email) or (phone and phone == profile_phone):
+                return "review", None
+    elif account not in profiles:
+        return "review", None
+
+    state, lead = match(contact, leads, account)
+    if previous and (not lead or lead["id"] != previous):
+        return "review", None
+    return state, lead
+
+
 def import_all(db, apply):
     from google.cloud import firestore
     profiles = {}
+    profile_versions = {}
     totals = Counter()
+    # Keep the dry run consistent with the order of writes within an import.
+    simulated = [] if apply else [dict(s.to_dict(), id=s.id) for s in db.collection("students").stream()]
     lock = db.document("leadOperations/intake")
 
-    @firestore.transactional
     def persist(tx, row):
         kind, source, account = row["kind"], row["source_id"], row["account_id"]
         details = row["details"]
         ref = db.collection("websiteContacts" if kind == "profile" else "websiteActivity").document(kind + "-" + source)
         current = ref.get(transaction=tx).to_dict() or {}
-        if current.get("source") == row and current.get("state") != "review":
+        version = profile_versions.get(account)
+        if (current.get("source") == row and current.get("state") != "review"
+                and current.get("profileVersion") == version):
             return "current"
         if kind == "profile":
             if apply:
-                tx.set(ref, {"source": row, "state": "contact"})
+                tx.set(ref, {"source": row, "state": "contact", "profileVersion": version})
             return "contact"
-        lock.get(transaction=tx)
+        if apply:
+            lock.get(transaction=tx)
         profile = profiles.get(account, {})
         contact = {**profile, **{k: v for k, v in details.items() if v}}
         collection = db.collection("students")
-        previous = current.get("leadId")
-        if previous:
-            snap = collection.document(previous).get(transaction=tx)
-            lead = snap.to_dict()
-            state = "linked" if lead else "review"
-            lead_id = previous if lead else None
-        else:
+        previous = current.get("leadId") or current.get("previousLeadId")
+        leads = simulated
+        if apply:
             leads = [dict(s.to_dict(), id=s.id) for s in collection.stream(transaction=tx)]
-            state, lead = match(contact, leads, account)
-            lead_id = lead["id"] if lead else None
+        state, lead = resolve_activity(contact, account, profiles, leads, previous)
+        lead_id = lead["id"] if lead else None
         if state == "new":
             lead_ref = collection.document()
             lead_id = lead_ref.id
@@ -105,6 +123,10 @@ def import_all(db, apply):
                         createdAt=created, updatedAt=created, notes=details.get("message") or "")
             if apply:
                 tx.create(lead_ref, lead)
+            else:
+                simulated.append(lead)
+        if not apply and lead and account:
+            lead["websiteAccountId"] = account
         if apply:
             if lead_id:
                 activity_id = f"website-{kind}-{source}"
@@ -123,14 +145,19 @@ def import_all(db, apply):
                 tx.set(collection.document(lead_id), {"websiteAccountId": account}, merge=True)
             if state == "new" or (state == "linked" and account):
                 tx.set(lock, {"updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
-            tx.set(ref, {"source": row, "state": state, "leadId": lead_id})
+            tx.set(ref, {"source": row, "state": state, "leadId": lead_id,
+                         "profileVersion": version,
+                         "previousLeadId": previous if state == "review" else None})
         return state
 
+    write_row = firestore.transactional(persist)
     for kind in ("profile", "enquiry", "booking"):
         for row in rows(kind):
             if kind == "profile":
                 profiles[row["account_id"]] = row["details"]
-            totals[persist(db.transaction(), row)] += 1
+                profile_versions[row["account_id"]] = row["updated_at"]
+            state = write_row(db.transaction(), row) if apply else persist(None, row)
+            totals[state] += 1
     print(json.dumps(totals, sort_keys=True))
 
 
