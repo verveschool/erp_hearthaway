@@ -116,7 +116,7 @@ function plan_(leads, activities, owners, now, start, claimed) {
     target.push(summary_(uid, batch));
   }
   for (const [uid, counts] of daily) {
-    if(counts.overdue.size) result.briefings.push({uid, subject:'Your day at HearthAway', url:sales,
+    if(counts.overdue.size) result.briefings.push({uid, subject:'Your day in Shinrabansho', url:sales,
       body:counts.overdue.size + ' overdue. Open My follow-ups in Sales to review your queue.'});
   }
   return result;
@@ -179,7 +179,7 @@ const quotes = ['This is not power of your creation!', 'I, Madara, declare you t
 function render_(b, i){
   const lines = b.items ? b.items.slice(0,25).map(item=>item.id+' · '+item.reasons.join(', ')+'\n'+item.url) : [b.body];
   if(b.items && b.items.length>25) lines.push('See all '+b.items.length+' leads in Sales.');
-  return [b.subject, ...lines,'Open Sales · '+sales,'“'+quotes[i%quotes.length]+'”\nMadara Uchiha · HearthAway CRM'].join('\n\n');
+  return [b.subject, ...lines,'Open Sales · '+sales,'“'+quotes[i%quotes.length]+'”\nMadara Uchiha · Shinrabansho'].join('\n\n');
 }
 function runReminders(){
   const lock = LockService.getScriptLock();
