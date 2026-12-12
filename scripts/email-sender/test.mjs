@@ -34,5 +34,5 @@ context.readRows_=()=>[lead];
 context.runReminders();
 context.runReminders();
 assert.equal(sent.length,3);
-assert.equal(sent[2].subject,'Your day at HearthAway');
+assert.equal(sent[2].subject,'Your day in Shinrabansho');
 console.log('Mock sender passed activation, repeat delivery, scheduled and morning checks.');
