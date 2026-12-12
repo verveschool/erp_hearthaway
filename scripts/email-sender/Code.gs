@@ -11,13 +11,32 @@ function checkProduction() {
 }
 function staff_(){
   const directory = new Set(readRows_('leadOwnerDirectory',['displayName']).filter(x=>!/^QA\b|\btest\b/i.test(x.displayName)).map(x=>x.docId));
-  const profiles = readRows_('users',['role','status','isApproved','deletedAt','email']);
+  const profiles = readRows_('users',['role','status','isApproved','deletedAt','email','partnerId','partnerName']);
   const roles = new Map(readRows_('roleAssignments',['role']).map(p=>[p.docId,p.role]));
+  // A partner association overrides any staff role. Missing partner data must abort the run.
+  const partners = readRows_('partners',['accountUid','email']);
+  if (!partners.length) throw Error('Cannot verify partner exclusions');
+  const blocked = new Set(partners.map(x=>x.accountUid).filter(Boolean));
+  const mailbox = value => {
+    const address = String(value || '').trim().toLowerCase().replace(/@googlemail[.]com$/, '@gmail.com');
+    const parts = address.split('@');
+    if (parts.length !== 2) return '';
+    const local = parts[0].split('+')[0];
+    return (parts[1]==='gmail.com' ? local.replace(/[.]/g,'') : local) + '@' + parts[1];
+  };
+  const denied = new Set(partners.map(x=>mailbox(x.email)));
+  for (const p of profiles) {
+    if (p.partnerId || p.partnerName || p.role==='partner' || roles.get(p.docId)==='partner' || blocked.has(p.docId)) {
+      blocked.add(p.docId);
+      denied.add(mailbox(p.email));
+    }
+  }
   const staff = new Map(), seen = new Set();
   for(const p of profiles){
     if(!directory.has(p.docId) || p.deletedAt || p.isApproved===false || (p.status||'approved')!=='approved' || !['management','admin'].includes(roles.get(p.docId)||p.role)) continue;
     const email = String(p.email||'').trim().toLowerCase();
     if(!/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email) || /^(qa[.+_-]|test[.+_-])|@example\.|\.invalid$/.test(email)) continue;
+    if(blocked.has(p.docId) || denied.has(mailbox(email))) continue;
     if(seen.has(email)) throw Error('Duplicate staff address');
     seen.add(email); staff.set(p.docId,email);
   }
@@ -207,11 +226,13 @@ function runReminders(){
       if(remaining<=0) {console.warn('Daily recipient limit');return;}
       const i = Number(state['quote'+b.uid]||0);
       const body = render_(b,i);
+      const recipient = staff_().get(b.uid);
+      if (!recipient || recipient !== owners.get(b.uid)) throw Error('Recipient no longer eligible');
       const updates = {['quote'+b.uid]:String(i+1), ['count'+day]:String(Number(state['count'+day]||0)+1)};
       for(const key of b.keys) updates[key]=String(now);
       db.setProperties(updates);
       Object.assign(state,updates);
-      MailApp.sendEmail({to:owners.get(b.uid),name:'Madara Uchiha',replyTo:'duggal@hearthaway.com',subject:b.subject,body});
+      MailApp.sendEmail({to:recipient,name:'Madara Uchiha',replyTo:'duggal@hearthaway.com',subject:b.subject,body});
       remaining--;
     }
     if(morning) db.setProperty('morning',day);
