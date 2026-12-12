@@ -1,5 +1,6 @@
 'use client';
 
+import { WebsiteReview } from '@/components/WebsiteReview';
 import { WorkspaceSearch } from '@/components/WorkspaceSearch';
 import { matchesSearch } from '@/lib/utils';
 
@@ -404,6 +405,7 @@ export default function SalesPage() {
       </div>
 
       {leadOperationsRole && <PhoneReminderSetting key={currentUser.uid} uid={currentUser.uid} />}
+      {leadOperationsRole && process.env.NEXT_PUBLIC_WEBSITE_REVIEW === "true" && <WebsiteReview key={currentUser.uid} uid={currentUser.uid} students={visibleStudents} />}
       {leadOperationsRole && <FollowUpReminders students={visibleStudents} uid={currentUser.uid} openStudent={openStudent} />}
 
       <div className="sales-page-content">
