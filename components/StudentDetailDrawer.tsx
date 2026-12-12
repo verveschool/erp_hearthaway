@@ -1771,7 +1771,7 @@ function StudentDetail({ student, embedded, onClose, registerLeaveGuard }: {
       {/* ========================================================= */}
       {editingLeadId === student.studentId && (
         <LeadDetailsDialog title="Edit lead details" lead={student} editPriority={embedded} onClose={() => setEditingLeadId(null)}
-          onSave={(details) => editLeadDetails(student.studentId, details)} />
+          onSave={(details, _partner, originalSchedule) => editLeadDetails(student.studentId, details, originalSchedule)} />
       )}
 
       {archivingLeadId === student.studentId && (

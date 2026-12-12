@@ -17,7 +17,7 @@ const extraFields = [
   ['currentCountry', 'Current country', 'text'], ['moveOutDate', 'Move-out date', 'text'],
   ['preferredRoom', 'Preferred room', 'text'], ['accommodationPreference', 'Accommodation preferences', 'text'],
   ['occupants', 'Occupants', 'number'], ['passportStatus', 'Passport status', 'text'],
-  ['nextFollowUpAt', 'Next follow-up', 'text'], ['leadSource', 'Lead source', 'text'],
+  ['leadSource', 'Lead source', 'text'],
 ] as const;
 
 const fieldStyle = 'mt-1 w-full rounded-lg border border-ha-line px-3 py-2 text-sm';
@@ -29,8 +29,10 @@ export function LeadDetailsDialog({ title, lead, partners, requirePartner = fals
   requirePartner?: boolean;
   editPriority?: boolean;
   onClose: () => void;
-  onSave: (details: LeadEditDetails, partnerId?: string) => Promise<void>;
+  onSave: (details: LeadEditDetails, partnerId?: string, originalSchedule?: string) => Promise<void>;
 }) {
+  const [originalSchedule] = useState(lead?.nextFollowUpAt);
+  const [scheduleAction, setScheduleAction] = useState('keep');
   const [saving, setSaving] = useState(false);
   const running = useRef(false);
   const [error, setError] = useState('');
@@ -47,8 +49,19 @@ export function LeadDetailsDialog({ title, lead, partners, requirePartner = fals
     const data = new FormData(event.currentTarget);
     const read = (name: string) => String(data.get(name) ?? '').trim();
     const fields = Object.fromEntries([...coreFields, ...extraFields].map(([key]) => [key, read(key)]));
+    let nextFollowUpAt: string | undefined;
+    if (scheduleAction === 'set') {
+      const scheduled = new Date(read('schedule'));
+      if (!Number.isFinite(scheduled.getTime())) {
+        setError('Choose a valid follow-up date and time.');
+        return;
+      }
+      nextFollowUpAt = scheduled.toISOString();
+    } else if (scheduleAction === 'complete') {
+      nextFollowUpAt = '';
+    }
     const result = (lead ? leadEditSchema : leadDetailsSchema).safeParse({
-      ...fields, email: read('email').toLowerCase(), notes: read('notes'), currency: read('currency'),
+      ...fields, nextFollowUpAt, email: read('email').toLowerCase(), notes: read('notes'), currency: read('currency'),
       priority: initialPriority && read('priority') !== initialPriority ? read('priority') : undefined,
       budget: read('budget') ? Number(read('budget')) : undefined,
       occupants: read('occupants') ? Number(read('occupants')) : undefined,
@@ -63,7 +76,7 @@ export function LeadDetailsDialog({ title, lead, partners, requirePartner = fals
     setSaving(true);
     setError('');
     try {
-      await onSave({ ...result.data, budget: result.data.budget ?? lead?.budget ?? 0 }, read('partnerId') || undefined);
+      await onSave({ ...result.data, budget: result.data.budget ?? lead?.budget ?? 0 }, read('partnerId') || undefined, originalSchedule);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save the lead.');
@@ -114,6 +127,16 @@ export function LeadDetailsDialog({ title, lead, partners, requirePartner = fals
           </label>
           <details open={!!lead} className="rounded-lg border border-ha-line p-3">
             <summary className="cursor-pointer text-sm font-semibold">Additional lead details</summary>
+            <label className="mt-3 block text-sm font-medium">Next follow-up
+              <select className={fieldStyle} value={scheduleAction} onChange={event => setScheduleAction(event.target.value)}>
+                <option value="keep">{originalSchedule || (lead ? 'No follow-up scheduled' : 'Within 2 hours')}</option>
+                <option value="set">Schedule a date and time</option>
+                {lead && originalSchedule && <option value="complete">Complete and clear this follow-up</option>}
+              </select>
+            </label>
+            {scheduleAction === 'set' && <label className="mt-3 block text-sm font-medium">Due in your local time
+              <input className={fieldStyle} name="schedule" type="datetime-local" required />
+            </label>}
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {extraFields.map(([name, label, type]) => (
                 <label key={name} className="text-sm font-medium">{label}

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test:reminders": "tsc --module commonjs --moduleResolution node --target es2022 --skipLibCheck --esModuleInterop --outDir .next/qa-reminders tests/follow-up-reminders.test.ts && node --test .next/qa-reminders/tests/follow-up-reminders.test.js",
     "test:phone": "tsc --module commonjs --moduleResolution node --target es2022 --skipLibCheck --esModuleInterop --outDir .next/qa-phone tests/lead-phone.test.ts && node --test .next/qa-phone/tests/lead-phone.test.js",
     "test:search": "tsc --module commonjs --moduleResolution node --target es2022 --skipLibCheck --esModuleInterop --outDir .next/qa-search tests/search.test.ts && node --test .next/qa-search/tests/search.test.js",
     "test:record-writes": "tsc --module commonjs --moduleResolution node --target es2022 --skipLibCheck --esModuleInterop --outDir .next/qa-record-writes tests/crm-record-writes.emulator.ts && firebase emulators:exec --only auth,firestore --project demo-hearthaway-qa --config firebase.emulators.json 'npm run staging:seed && node .next/qa-record-writes/tests/crm-record-writes.emulator.js'",

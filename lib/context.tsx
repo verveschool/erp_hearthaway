@@ -1,5 +1,7 @@
 'use client';
 
+import './phone-reminders';
+import { checkScheduleEdit } from './follow-up-reminders';
 import { persistLeadActivity, persistNewBooking, persistBookingEdit } from './crm-record-writes';
 import { writeActivity } from './operational-activity';
 
@@ -138,7 +140,7 @@ interface HearthAwayContextType {
   reassignPartnerPortfolioOwner: (partnerId: string, newOwnerId: string, newOwnerName: string) => Promise<void>;
   reassignLeadOwner: (studentId: string, ownerId: string, ownerName: string) => Promise<void>;
   assignSalesOwner: (studentId: string, ownerId: string, ownerName: string) => Promise<void>;
-  editLeadDetails: (studentId: string, details: LeadEditDetails) => Promise<void>;
+  editLeadDetails: (studentId: string, details: LeadEditDetails, originalSchedule?: string) => Promise<void>;
   archiveLead: (studentId: string, reason: string) => Promise<void>;
   leadOperationsRole: string;
   internalRole: 'admin' | 'management' | '';
@@ -961,7 +963,8 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
         assignedSalesExecutiveId: ownerId, assignedSalesExecutiveName: nextName,
       };
       transaction.update(reference, { ...changes, updatedAt: activity.timestamp });
-      writeActivity(transaction, db, activity);
+      const assignment = { ...activity, assignedToUid: ownerId };
+      writeActivity(transaction, db, assignment, reference.id);
     });
   };
 
@@ -1196,7 +1199,7 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
     });
   };
 
-  const editLeadDetails = async (studentId: string, details: LeadEditDetails) => {
+  const editLeadDetails = async (studentId: string, details: LeadEditDetails, originalSchedule?: string) => {
     const { fullName, priority, ...fields } = leadEditSchema.parse(details);
     if (priority && !internalRole) throw new Error('You cannot edit lead priority.');
     const [firstName, ...names] = fullName.split(/\s+/);
@@ -1211,6 +1214,7 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
       if (!internalRole && (!currentUser.partnerId || currentUser.partnerId !== current.partnerId)) {
         throw new Error('You cannot edit this lead.');
       }
+      checkScheduleEdit(current.nextFollowUpAt, originalSchedule, fields.nextFollowUpAt);
       const changedEmail = fields.email !== (current.email || '').trim().toLowerCase();
       const changedPhone = fields.phone !== String(current.phone ?? '').trim();
       const changedWhatsApp = fields.whatsApp !== undefined && fields.whatsApp !== String(current.whatsApp ?? '').trim();
