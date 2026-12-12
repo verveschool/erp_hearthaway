@@ -176,7 +176,7 @@ function recent_(now) {
   }
   return {leads:[...rows.values()], events};
 }
-const quotes = ['This is not power of your creation!', 'I, Madara, declare you the strongest!', 'Wake up to reality!', "It’s time you woke up.", 'Hashirama, where did I go wrong?'];
+const quotes = ['I, Madara, declare you the strongest!', 'Wake up to reality!', "It’s time you woke up.", 'Hashirama, where did I go wrong?'];
 function render_(b, i){
   const lines = b.items ? b.items.slice(0,25).map(item=>item.id+' · '+item.reasons.join(', ')+'\n'+item.url) : [b.body];
   if(b.items && b.items.length>25) lines.push('See all '+b.items.length+' leads in Sales.');
