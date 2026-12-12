@@ -94,6 +94,7 @@ await Promise.all([
     portfolioOwnerId: other, portfolioOwnerName: 'QA Other Portfolio', agreementStatus: 'Active',
     status: 'Active', onboardingDate: '2026-01-01', commissionRate: 20,
   }),
+  fixture('websiteActivity/qa-review', { state: 'review', source: { kind: 'enquiry', details: { email: 'other@example.invalid' } } }),
   fixture('students/qa-other-lead', {
     id: 'qa-other-lead', studentId: 'HA-2026-100099', fullName: 'Other Fixture Lead', firstName: 'Other', lastName: 'Fixture Lead',
     email: 'other@example.invalid', phone: '+44 7700 900099', partnerId: 'PART-00002', pipelineStage: 'New',

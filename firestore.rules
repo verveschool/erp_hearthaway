@@ -207,6 +207,19 @@ service cloud.firestore {
           || (internal && next.get('assignedSalesExecutiveId', '') == leadOwner && (leadOwner == '' || eligibleOwner(leadOwner))));
     }
 
+    // Only the server creates website requests. A review cannot grant a login.
+    match /websiteActivity/{id} {
+      allow read: if isInternal() && resource.data.state == 'review';
+      allow update: if isInternal() && resource.data.state == 'review'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','reviewedBy','reviewedAt','leadId'])
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && ((request.resource.data.state == 'dismissed' && request.resource.data.leadId == null)
+          || (request.resource.data.state == 'linked' && request.resource.data.leadId is string
+            && get(/databases/$(database)/documents/students/$(request.resource.data.leadId)).data.archivalStatus == 'Active'
+            && getAfter(/databases/$(database)/documents/activities/$("website-" + id)).data.leadDocumentId == request.resource.data.leadId));
+    }
+
     match /students/{studentId} {
       allow read: if request.auth != null && request.auth.token.get('intakeLookup', false) == true;
       allow read: if isSignedIn() && canReadLead(resource.data);
