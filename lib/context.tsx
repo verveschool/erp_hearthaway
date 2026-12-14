@@ -7,6 +7,7 @@ import { writeActivity } from './operational-activity';
 
 import { conversionText, validateConversion } from './payment-money';
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { FirebaseError } from 'firebase/app';
 import {
   Student,
@@ -284,6 +285,8 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
   const resolvedRole = assignedRole ?? (operationsIdentity?.uid === currentUser.uid
     ? operationsIdentity.internalRole || (operationsIdentity.finance && currentUser.role === 'finance' ? 'finance' : 'partner')
     : 'partner');
+  const pathname = usePathname();
+  const inWorkspace = Boolean(pathname && pathname !== '/' && pathname !== '/sign-up');
   const activeAccount = !currentUser.deletedAt && currentUser.isApproved !== false &&
     (!currentUser.status || currentUser.status === 'approved');
   const internalRole = activeAccount && (resolvedRole === 'admin' || resolvedRole === 'management') ? resolvedRole : '';
@@ -442,7 +445,8 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
   }, [firebaseSessionUid]);
 
   useEffect(() => {
-    if (!firebaseSessionUid || auth.currentUser?.uid !== firebaseSessionUid || operationsIdentity?.uid !== firebaseSessionUid || assignment?.uid !== firebaseSessionUid || !activeAccount) return;
+    // Wait for the redirect before subscribing to workspace collections.
+    if (!inWorkspace || !firebaseSessionUid || auth.currentUser?.uid !== firebaseSessionUid || operationsIdentity?.uid !== firebaseSessionUid || assignment?.uid !== firebaseSessionUid || !activeAccount) return;
     let active = true;
     const isCurrent = () => active && auth.currentUser?.uid === firebaseSessionUid;
 
@@ -564,7 +568,7 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
       stopFeeds.forEach(stop => stop());
       unsubUsers();
     };
-  }, [firebaseSessionUid, operationsIdentity?.uid, assignment?.uid, activeAccount, internalRole, currentUser.partnerId, hasFinanceRole]);
+  }, [inWorkspace, firebaseSessionUid, operationsIdentity?.uid, assignment?.uid, activeAccount, internalRole, currentUser.partnerId, hasFinanceRole]);
 
   const openAuthModal = (tab: 'signin' | 'signup' | 'manage' = 'signin') => {
     setAuthModalTab(tab);
@@ -817,11 +821,20 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
         } catch (e) {}
         setIsLoginModalOpen(false);
         return;
-        } catch (err) {
-          console.warn('[v0] Firebase sign-in rejected:', err);
+      } catch (err) {
+        const code = err instanceof FirebaseError ? err.code : '';
+        if (code === 'resource-exhausted' || code === 'firestore/resource-exhausted') {
+          throw new Error('The ERP has reached its database limit. Please try again later. You do not need to reset your password.');
+        }
+        if (code === 'auth/too-many-requests') {
+          throw new Error('Too many sign-in attempts. Please wait before trying again.');
+        }
+        if (['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(code)) {
           throw new Error('Invalid email or password.');
         }
+        throw new Error('Unable to open your workspace. Please try again later or contact your administrator.');
       }
+    }
 
     throw new Error('Enter your Firebase email and password to sign in.');
   };
