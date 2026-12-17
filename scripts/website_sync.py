@@ -28,16 +28,18 @@ def identity(data):
     return ((data.get("email") or "").strip().casefold(), re.sub(r"\D", "", data.get("phone") or ""))
 
 
-def match(contact, leads, account):
+def match(contact, leads, account, firebase_uid=None):
     email, phone = identity(contact)
     hits = []
     for lead in leads:
         other_email, other_phone = identity(lead)
         linked = account and lead.get("websiteAccountId") == account
-        if linked or (email and email == other_email) or (phone and phone == other_phone):
-            if lead.get("websiteAccountId") and account and lead["websiteAccountId"] != account:
+        uid_linked = firebase_uid and lead.get("firebaseUid") == firebase_uid
+        if linked or uid_linked or (email and email == other_email) or (phone and phone == other_phone):
+            if ((lead.get("websiteAccountId") and account and lead["websiteAccountId"] != account)
+                    or (lead.get("firebaseUid") and firebase_uid and lead["firebaseUid"] != firebase_uid)):
                 return "review", None
-            if not linked and (not email or email != other_email or not phone or phone != other_phone):
+            if not linked and not uid_linked and (not email or email != other_email or not phone or phone != other_phone):
                 return "review", None
             if lead.get("archivalStatus") in ("Archived", "Flagged For Archival") or lead.get("isTestRecord"):
                 return "review", None
@@ -58,7 +60,10 @@ def resolve_activity(contact, account, profiles, leads, previous):
     elif account not in profiles:
         return "review", None
 
-    state, lead = match(contact, leads, account)
+    firebase_uid = profiles.get(account, {}).get("firebase_uid") if account else None
+    if firebase_uid and contact.get("email", "").strip().casefold() != profiles[account].get("email", "").strip().casefold():
+        return "review", None
+    state, lead = match(contact, leads, account, firebase_uid)
     if previous and (not lead or lead["id"] != previous):
         return "review", None
     return state, lead
@@ -83,13 +88,33 @@ def import_all(db, apply):
                 and current.get("profileVersion") == version):
             return "current"
         if kind == "profile":
+            uid = details.get("firebase_uid")
+            if not uid:
+                if apply:
+                    tx.set(ref, {"source": row, "state": "contact", "profileVersion": version})
+                return "contact"
             if apply:
-                tx.set(ref, {"source": row, "state": "contact", "profileVersion": version})
-            return "contact"
+                lock.get(transaction=tx)
+            collection = db.collection("students")
+            leads = [dict(s.to_dict(), id=s.id) for s in collection.stream(transaction=tx)] if apply else simulated
+            state, lead = match(details, leads, account, uid)
+            # A login alone does not create a sales lead. Conflicts stay in review.
+            if lead:
+                fields = {"websiteAccountId": account, "firebaseUid": uid}
+                if apply:
+                    tx.set(collection.document(lead["id"]), fields, merge=True)
+                    tx.set(lock, {"updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
+                else:
+                    lead.update(fields)
+            if apply:
+                tx.set(ref, {"source": row, "state": "review" if state == "review" else "contact",
+                             "leadId": lead["id"] if lead else None, "profileVersion": version})
+            return "review" if state == "review" else "contact"
         if apply:
             lock.get(transaction=tx)
         profile = profiles.get(account, {})
         contact = {**profile, **{k: v for k, v in details.items() if v}}
+        firebase_uid = profile.get("firebase_uid")
         collection = db.collection("students")
         previous = current.get("leadId") or current.get("previousLeadId")
         leads = simulated
@@ -127,6 +152,8 @@ def import_all(db, apply):
                 simulated.append(lead)
         if not apply and lead and account:
             lead["websiteAccountId"] = account
+            if firebase_uid:
+                lead["firebaseUid"] = firebase_uid
         if apply:
             if lead_id:
                 activity_id = f"website-{kind}-{source}"
@@ -142,7 +169,10 @@ def import_all(db, apply):
                     "activityType": f"Website {kind}", "description": description,
                 })
             if lead_id and account:
-                tx.set(collection.document(lead_id), {"websiteAccountId": account}, merge=True)
+                fields = {"websiteAccountId": account}
+                if firebase_uid:
+                    fields["firebaseUid"] = firebase_uid
+                tx.set(collection.document(lead_id), fields, merge=True)
             if state == "new" or (state == "linked" and account):
                 tx.set(lock, {"updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
             tx.set(ref, {"source": row, "state": state, "leadId": lead_id,

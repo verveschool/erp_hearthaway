@@ -364,7 +364,6 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
 
       if (fbUser) {
         try {
-          const cleanEmail = (fbUser.email || '').toLowerCase().trim();
           const userRef = doc(db, 'users', fbUser.uid);
           const snap = await getDoc(userRef);
           if (!isCurrent()) return;
@@ -387,22 +386,11 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
               localStorage.setItem('hearthaway_auth_uid', profile.uid);
             } catch {}
           } else {
-            const newUser: AppUser = {
-              uid: fbUser.uid,
-              email: cleanEmail,
-              displayName: fbUser.displayName || cleanEmail.split('@')[0] || 'User',
-              role: 'partner',
-              avatarUrl: fbUser.photoURL || undefined,
-              isApproved: true,
-              status: 'approved',
-            };
-            await setDoc(userRef, newUser);
-            if (!isCurrent()) return;
-            setCurrentUser(newUser);
-            setIsAuthenticated(true);
+            setIsAuthenticated(false);
+            setCurrentUser(DEFAULT_EMPTY_USER);
             try {
-              localStorage.setItem('hearthaway_current_user_profile', JSON.stringify(newUser));
-              localStorage.setItem('hearthaway_auth_uid', newUser.uid);
+              localStorage.removeItem('hearthaway_auth_uid');
+              localStorage.removeItem('hearthaway_current_user_profile');
             } catch {}
           }
           setFirebaseSessionUid(fbUser.uid);
@@ -589,8 +577,8 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
       email: cleanEmail,
       displayName: data.displayName,
       role: 'partner',
-      isApproved: true,
-      status: 'approved',
+      isApproved: false,
+      status: 'pending',
       partnerId,
       partnerName: data.partnerName || 'Independent Partner',
       ...(data.avatarUrl ? { avatarUrl: data.avatarUrl } : {}),
@@ -742,88 +730,31 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
   };
 
   const loginWithGoogle = async () => {
-    try {
-      const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      const userEmail = (user.email || '').toLowerCase().trim();
-      const userRef = doc(db, 'users', user.uid);
-
-      let profile: AppUser;
-      try {
-        const snap = await getDoc(userRef);
-        if (snap.exists()) {
-          profile = snap.data() as AppUser;
-        } else {
-          profile = {
-            uid: user.uid,
-            email: userEmail,
-            displayName: user.displayName || 'Authenticated User',
-            role: 'partner',
-            avatarUrl: user.photoURL || undefined,
-          };
-          await setDoc(userRef, profile);
-        }
-      } catch {
-        profile = {
-          uid: user.uid,
-          email: userEmail,
-          displayName: user.displayName || 'Authenticated User',
-          role: 'partner',
-          avatarUrl: user.photoURL || undefined,
-        };
-      }
-
-      setCurrentUser(profile);
-      setIsAuthenticated(true);
-      try {
-        localStorage.setItem('hearthaway_auth_uid', profile.uid);
-        localStorage.setItem('hearthaway_current_user_profile', JSON.stringify(profile));
-      } catch (e) {}
-
-      setIsLoginModalOpen(false);
-    } catch (err) {
-      console.warn('Google sign-in error:', err);
+    const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
+    const snap = await getDoc(doc(db, 'users', user.uid));
+    if (!snap.exists()) {
+      await signOut(auth);
+      throw new Error('This account has no Shinrabansho workspace access.');
     }
+    setIsLoginModalOpen(false);
   };
 
   const loginWithEmailPassword = async (email: string, password?: string) => {
     const cleanEmail = email.toLowerCase().trim();
-    if (!cleanEmail) return;
-
-    if (password && password.length >= 6) {
-      try {
-        const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, password);
-        const fbUser = userCredential.user;
-        const userRef = doc(db, 'users', fbUser.uid);
-        const snap = await getDoc(userRef);
-        let profile: AppUser;
-        if (snap.exists()) {
-          profile = snap.data() as AppUser;
-        } else {
-          profile = {
-            uid: fbUser.uid,
-            email: cleanEmail,
-            displayName: fbUser.displayName || cleanEmail.split('@')[0],
-            role: 'partner',
-          };
-          await setDoc(userRef, profile);
-        }
-        setCurrentUser(profile);
-        setIsAuthenticated(true);
-        try {
-          localStorage.setItem('hearthaway_auth_uid', profile.uid);
-          localStorage.setItem('hearthaway_current_user_profile', JSON.stringify(profile));
-        } catch (e) {}
-        setIsLoginModalOpen(false);
-        return;
-        } catch (err) {
-          console.warn('[v0] Firebase sign-in rejected:', err);
-          throw new Error('Invalid email or password.');
-        }
+    if (!cleanEmail || !password || password.length < 6) {
+      throw new Error('Enter your Firebase email and password to sign in.');
+    }
+    try {
+      const { user } = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      const snap = await getDoc(doc(db, 'users', user.uid));
+      if (!snap.exists()) {
+        await signOut(auth);
+        throw new Error('This account has no Shinrabansho workspace access.');
       }
-
-    throw new Error('Enter your Firebase email and password to sign in.');
+      setIsLoginModalOpen(false);
+    } catch {
+      throw new Error('Unable to sign in to an authorized workspace.');
+    }
   };
 
   const resetPassword = async (email: string): Promise<void> => {

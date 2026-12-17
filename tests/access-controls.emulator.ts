@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { collection, getDocsFromServer, query, where, connectFirestoreEmulator, doc, getDocFromServer, getFirestore, serverTimestamp, writeBatch, setDoc, terminate, updateDoc } from 'firebase/firestore';
 
 // This suite targets only the disposable demo project and loopback emulators.
@@ -13,6 +13,18 @@ async function run() {
   const login = async (alias: string) => (await signInWithEmailAndPassword(auth, `${alias}@example.invalid`, 'only-local-fixtures')).user;
   const denied = async (operation: Promise<unknown>) => assert.rejects(operation, (error: { code?: string }) => error.code === 'permission-denied');
   try {
+    const student = (await createUserWithEmailAndPassword(auth, 'qa-public-student@example.invalid', 'only-local-fixtures')).user;
+    const ownProfile = doc(db, 'users', student.uid);
+    await denied(getDocsFromServer(collection(db, 'students')));
+    await denied(getDocsFromServer(collection(db, 'properties')));
+    await denied(getDocFromServer(doc(db, 'leadOperations', 'intake')));
+    await denied(setDoc(ownProfile, { role: 'partner', status: 'approved', isApproved: true, partnerId: 'PART-U-' + student.uid }));
+    await denied(setDoc(ownProfile, { role: 'admin', status: 'approved', isApproved: true }));
+    await setDoc(ownProfile, { uid: student.uid, role: 'partner', status: 'pending', isApproved: false, partnerId: 'PART-U-' + student.uid });
+    await denied(updateDoc(ownProfile, { status: 'approved', isApproved: true }));
+    await denied(getDocsFromServer(collection(db, 'students')));
+    await denied(setDoc(doc(db, 'properties', 'qa-public'), { name: 'Forbidden' }));
+    await denied(setDoc(doc(db, 'leadOperations', 'intake'), { updatedAt: serverTimestamp() }));
     const admin = await login('qa-admin');
     const manager = await login('qa-management');
     const validOwner = await login('qa-sales');
