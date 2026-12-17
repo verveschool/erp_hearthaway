@@ -197,6 +197,7 @@ service cloud.firestore {
       let salesOwner = next.get('salesOwnerId', '');
       let leadOwner = next.get('leadOwnerId', '');
       return isActiveInternal()
+        && !changed.hasAny(['websiteAccountId', 'websiteFirebaseUid'])
         && (internal || (role == 'finance' && getUserDoc().get('role', '') == 'finance') || (matchesPartner(resource.data, getUserDoc())
           && !changed.hasAny(['partnerId','studentId'])))
         && (!changed.hasAny(['pipelineStage']) || validPipelineStage(next.get('pipelineStage', '')))
@@ -207,10 +208,24 @@ service cloud.firestore {
           || (internal && next.get('assignedSalesExecutiveId', '') == leadOwner && (leadOwner == '' || eligibleOwner(leadOwner))));
     }
 
+    // Only the server creates website requests. A review cannot grant a login.
+    match /websiteActivity/{id} {
+      allow read: if isInternal() && resource.data.state == 'review';
+      allow update: if isInternal() && resource.data.state == 'review'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','reviewedBy','reviewedAt','leadId'])
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && ((request.resource.data.state == 'dismissed' && request.resource.data.leadId == null)
+          || (request.resource.data.state == 'linked' && request.resource.data.leadId is string
+            && get(/databases/$(database)/documents/students/$(request.resource.data.leadId)).data.archivalStatus == 'Active'
+            && getAfter(/databases/$(database)/documents/activities/$("website-" + id)).data.leadDocumentId == request.resource.data.leadId));
+    }
+
     match /students/{studentId} {
       allow read: if request.auth != null && request.auth.token.get('intakeLookup', false) == true;
       allow read: if isSignedIn() && canReadLead(resource.data);
       allow create: if (isInternal() || ownPartnerRecord(request.resource.data))
+        && !request.resource.data.keys().hasAny(['websiteAccountId', 'websiteFirebaseUid'])
         && validPipelineStage(request.resource.data.get('pipelineStage', 'New'))
         && request.resource.data.get('archivalStatus', 'Active') != 'Archived'
         && request.resource.data.get('leadStatus', 'New') != 'Inactive'

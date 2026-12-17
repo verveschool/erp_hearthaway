@@ -19,6 +19,24 @@ async function run() {
     const disabledOwner = await login('qa-disabled');
     const missingDirectoryOwner = await login('qa-no-directory');
     const partner = await login('qa-partner');
+    const reviewQueue = query(collection(db, 'websiteActivity'), where('state','==','review'));
+    await denied(getDocsFromServer(reviewQueue));
+    await denied(getDocsFromServer(collection(db, 'websitePreferences')));
+    await login('qa-management');
+    assert.equal((await getDocsFromServer(reviewQueue)).size, 1);
+    const review = doc(db, 'websiteActivity', 'qa-review');
+    const decision = {state:'linked',leadId:'qa-other-lead',reviewedBy:manager.uid,reviewedAt:serverTimestamp()};
+    await denied(updateDoc(review, decision));
+    await denied(updateDoc(review, {...decision, state:'dismissed', leadId:null, source:{}}));
+    const reviewBatch = writeBatch(db);
+    reviewBatch.update(review, decision);
+    reviewBatch.set(doc(db, 'activities', 'website-qa-review'), {leadDocumentId:'qa-other-lead',activityType:'Website enquiry',performedBy:{userId:manager.uid}});
+    await reviewBatch.commit();
+    assert.equal((await getDocsFromServer(reviewQueue)).size, 0);
+    await denied(updateDoc(review, {...decision,state:'dismissed',leadId:null}));
+    await denied(getDocsFromServer(collection(db, 'websiteActivity')));
+    await denied(setDoc(doc(db, 'websiteActivity', 'fake'), {state:'review'}));
+    await login('qa-partner');
     const device = doc(db, 'phoneReminderDevices', 'a'.repeat(64));
     const entry = { uid: partner.uid, token: 'fixture-token', enabledAt: serverTimestamp() };
     await denied(setDoc(device, entry));
@@ -60,6 +78,11 @@ async function run() {
       assert.equal((await getDocFromServer(lead)).data()?.pipelineStage, pipelineStage);
     }
     await denied(updateDoc(lead, { pipelineStage: 'Unknown' }));
+    await denied(updateDoc(lead, { websiteAccountId: 'other-user' }));
+    await denied(updateDoc(lead, { websiteFirebaseUid: 'other-user' }));
+    await denied(getDocFromServer(doc(db, 'websiteStudentLinks', 'other-user')));
+    await denied(setDoc(doc(db, 'websiteStudentLinks', 'other-user'), {leadId: lead.id}));
+    await denied(getDocFromServer(doc(db, 'websiteContacts', 'profile-other-user')));
     await updateDoc(lead, { leadOwnerId: validOwner.uid, assignedSalesExecutiveId: validOwner.uid });
     await denied(updateDoc(lead, { leadOwnerId: disabledOwner.uid, assignedSalesExecutiveId: disabledOwner.uid }));
     await denied(updateDoc(lead, { leadOwnerId: missingDirectoryOwner.uid, assignedSalesExecutiveId: missingDirectoryOwner.uid }));
