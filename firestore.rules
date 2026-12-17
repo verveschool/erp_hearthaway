@@ -197,6 +197,7 @@ service cloud.firestore {
       let salesOwner = next.get('salesOwnerId', '');
       let leadOwner = next.get('leadOwnerId', '');
       return isActiveInternal()
+        && !changed.hasAny(['websiteAccountId', 'websiteFirebaseUid'])
         && (internal || (role == 'finance' && getUserDoc().get('role', '') == 'finance') || (matchesPartner(resource.data, getUserDoc())
           && !changed.hasAny(['partnerId','studentId'])))
         && (!changed.hasAny(['pipelineStage']) || validPipelineStage(next.get('pipelineStage', '')))
@@ -224,6 +225,7 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.token.get('intakeLookup', false) == true;
       allow read: if isSignedIn() && canReadLead(resource.data);
       allow create: if (isInternal() || ownPartnerRecord(request.resource.data))
+        && !request.resource.data.keys().hasAny(['websiteAccountId', 'websiteFirebaseUid'])
         && validPipelineStage(request.resource.data.get('pipelineStage', 'New'))
         && request.resource.data.get('archivalStatus', 'Active') != 'Archived'
         && request.resource.data.get('leadStatus', 'New') != 'Inactive'

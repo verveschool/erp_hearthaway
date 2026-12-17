@@ -78,6 +78,11 @@ async function run() {
       assert.equal((await getDocFromServer(lead)).data()?.pipelineStage, pipelineStage);
     }
     await denied(updateDoc(lead, { pipelineStage: 'Unknown' }));
+    await denied(updateDoc(lead, { websiteAccountId: 'other-user' }));
+    await denied(updateDoc(lead, { websiteFirebaseUid: 'other-user' }));
+    await denied(getDocFromServer(doc(db, 'websiteStudentLinks', 'other-user')));
+    await denied(setDoc(doc(db, 'websiteStudentLinks', 'other-user'), {leadId: lead.id}));
+    await denied(getDocFromServer(doc(db, 'websiteContacts', 'profile-other-user')));
     await updateDoc(lead, { leadOwnerId: validOwner.uid, assignedSalesExecutiveId: validOwner.uid });
     await denied(updateDoc(lead, { leadOwnerId: disabledOwner.uid, assignedSalesExecutiveId: disabledOwner.uid }));
     await denied(updateDoc(lead, { leadOwnerId: missingDirectoryOwner.uid, assignedSalesExecutiveId: missingDirectoryOwner.uid }));
