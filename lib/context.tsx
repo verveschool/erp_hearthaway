@@ -509,8 +509,8 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
       setActivityError(failedFeeds.size > 0);
       setActivities(Array.from(feeds.values()).flat());
     };
-    const watchFeed = (name: string, notesOnly = false) => onSnapshot(
-      notesOnly ? query(collection(db, name), where('activityType', '==', 'Internal Note Added')) : collection(db, name),
+    const watchFeed = (name: string, managementFeed = false) => onSnapshot(
+      managementFeed ? query(collection(db, name), where('activityType', 'in', ['Internal Note Added', 'Website saved rooms', 'Website enquiry', 'Website booking'])) : collection(db, name),
       snapshot => {
         failedFeeds.delete(name);
         feeds.set(name, snapshot.docs.map(entry => ({ description: '', ...entry.data(), id: entry.id } as Activity)));

@@ -236,7 +236,7 @@ service cloud.firestore {
     // Top-level Activities audit log
     // Legacy events mix financial and operational details.
     match /activities/{activityId} {
-      allow read: if isAdmin() || (isInternal() && resource.data.activityType == 'Internal Note Added');
+      allow read: if isAdmin() || (isInternal() && resource.data.activityType in ['Internal Note Added', 'Website saved rooms', 'Website enquiry', 'Website booking']);
       allow update, delete: if false;
       allow create: if (isInternal() || isFinance() || (request.resource.data.activityType in ['Lead Submitted', 'Lead Details Updated']
           && ownPartnerRecord(getAfter(/databases/$(database)/documents/students/$(request.resource.data.leadDocumentId)).data)

@@ -13,10 +13,13 @@ async function run() {
   const login = async (alias: string) => (await signInWithEmailAndPassword(auth, `${alias}@example.invalid`, 'only-local-fixtures')).user;
   const denied = async (operation: Promise<unknown>) => assert.rejects(operation, (error: { code?: string }) => error.code === 'permission-denied');
   try {
+    const websiteFeed = query(collection(db, 'activities'), where('activityType', 'in', ['Internal Note Added', 'Website saved rooms', 'Website enquiry', 'Website booking']));
     const student = (await createUserWithEmailAndPassword(auth, 'qa-public-student@example.invalid', 'only-local-fixtures')).user;
     const ownProfile = doc(db, 'users', student.uid);
     await denied(getDocsFromServer(collection(db, 'students')));
     await denied(getDocsFromServer(collection(db, 'properties')));
+    await denied(getDocsFromServer(websiteFeed));
+    await denied(getDocsFromServer(collection(db, 'websiteContacts')));
     await denied(getDocFromServer(doc(db, 'leadOperations', 'intake')));
     await denied(setDoc(ownProfile, { role: 'partner', status: 'approved', isApproved: true, partnerId: 'PART-U-' + student.uid }));
     await denied(setDoc(ownProfile, { role: 'admin', status: 'approved', isApproved: true }));
@@ -27,10 +30,12 @@ async function run() {
     await denied(setDoc(doc(db, 'leadOperations', 'intake'), { updatedAt: serverTimestamp() }));
     const admin = await login('qa-admin');
     const manager = await login('qa-management');
+    await getDocsFromServer(websiteFeed);
     const validOwner = await login('qa-sales');
     const disabledOwner = await login('qa-disabled');
     const missingDirectoryOwner = await login('qa-no-directory');
     const partner = await login('qa-partner');
+    await denied(getDocsFromServer(websiteFeed));
     const device = doc(db, 'phoneReminderDevices', 'a'.repeat(64));
     const entry = { uid: partner.uid, token: 'fixture-token', enabledAt: serverTimestamp() };
     await denied(setDoc(device, entry));

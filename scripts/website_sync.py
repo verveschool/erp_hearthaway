@@ -25,11 +25,13 @@ def rows(kind):
 
 
 def identity(data):
-    return ((data.get("email") or "").strip().casefold(), re.sub(r"\D", "", data.get("phone") or ""))
+    return ((data.get("email") or "").strip().casefold(), re.sub(r"\D", "", str(data.get("phone") or "")))
 
 
 def match(contact, leads, account, firebase_uid=None):
     email, phone = identity(contact)
+    if firebase_uid and not email:
+        return "review", None
     hits = []
     for lead in leads:
         other_email, other_phone = identity(lead)
@@ -38,6 +40,8 @@ def match(contact, leads, account, firebase_uid=None):
         if linked or uid_linked or (email and email == other_email) or (phone and phone == other_phone):
             if ((lead.get("websiteAccountId") and account and lead["websiteAccountId"] != account)
                     or (lead.get("firebaseUid") and firebase_uid and lead["firebaseUid"] != firebase_uid)):
+                return "review", None
+            if (linked or uid_linked) and firebase_uid and other_email and other_email != email:
                 return "review", None
             if not linked and not uid_linked and (not email or email != other_email or not phone or phone != other_phone):
                 return "review", None
@@ -61,9 +65,20 @@ def resolve_activity(contact, account, profiles, leads, previous):
         return "review", None
 
     firebase_uid = profiles.get(account, {}).get("firebase_uid") if account else None
-    if firebase_uid and contact.get("email", "").strip().casefold() != profiles[account].get("email", "").strip().casefold():
+    if firebase_uid and identity(contact)[0] != identity(profiles[account])[0]:
         return "review", None
+    if firebase_uid:
+        # An authenticated enquiry may supply a different callback number. Never
+        # let it bypass a conflicting match on the original account phone.
+        baseline, original = match(profiles[account], leads, account, firebase_uid)
+        if baseline == "review" and not identity(profiles[account])[1]:
+            # A verified email plus the enquiry phone can resolve an email-only hit.
+            baseline = "partial"
+        if baseline == "review":
+            return "review", None
     state, lead = match(contact, leads, account, firebase_uid)
+    if firebase_uid and original and (not lead or original["id"] != lead["id"]):
+        return "review", None
     if previous and (not lead or lead["id"] != previous):
         return "review", None
     return state, lead
@@ -87,29 +102,10 @@ def import_all(db, apply):
         if (current.get("source") == row and current.get("state") != "review"
                 and current.get("profileVersion") == version):
             return "current"
-        if kind == "profile":
-            uid = details.get("firebase_uid")
-            if not uid:
-                if apply:
-                    tx.set(ref, {"source": row, "state": "contact", "profileVersion": version})
-                return "contact"
+        if kind == "profile" and not details.get("firebase_uid"):
             if apply:
-                lock.get(transaction=tx)
-            collection = db.collection("students")
-            leads = [dict(s.to_dict(), id=s.id) for s in collection.stream(transaction=tx)] if apply else simulated
-            state, lead = match(details, leads, account, uid)
-            # A login alone does not create a sales lead. Conflicts stay in review.
-            if lead:
-                fields = {"websiteAccountId": account, "firebaseUid": uid}
-                if apply:
-                    tx.set(collection.document(lead["id"]), fields, merge=True)
-                    tx.set(lock, {"updatedAt": firestore.SERVER_TIMESTAMP}, merge=True)
-                else:
-                    lead.update(fields)
-            if apply:
-                tx.set(ref, {"source": row, "state": "review" if state == "review" else "contact",
-                             "leadId": lead["id"] if lead else None, "profileVersion": version})
-            return "review" if state == "review" else "contact"
+                tx.set(ref, {"source": row, "state": "contact", "profileVersion": version})
+            return "contact"
         if apply:
             lock.get(transaction=tx)
         profile = profiles.get(account, {})
@@ -150,12 +146,33 @@ def import_all(db, apply):
                 tx.create(lead_ref, lead)
             else:
                 simulated.append(lead)
+        # A login may precede the first enquiry. Fill empty website fields only.
+        additions = {}
+        if lead and firebase_uid and lead.get("leadSource") == "Website":
+            for source_key, field in (("phone", "phone"), ("first_name", "firstName"), ("last_name", "lastName"),
+                                      ("city", "destinationCity"), ("university", "university")):
+                if contact.get(source_key) and not lead.get(field):
+                    additions[field] = contact[source_key]
+            if additions.get("firstName") and lead.get("fullName") == lead.get("email"):
+                additions["fullName"] = " ".join(filter(None, [additions["firstName"], additions.get("lastName")]))
         if not apply and lead and account:
+            lead.update(additions)
             lead["websiteAccountId"] = account
             if firebase_uid:
                 lead["firebaseUid"] = firebase_uid
         if apply:
-            if lead_id:
+            if lead_id and firebase_uid:
+                # One current snapshot per website account, including after the last unsave.
+                rooms = profile.get("saved_rooms", [])
+                snapshot = "website-saved-" + account
+                tx.set(db.collection("activities").document(snapshot), {
+                    "id": snapshot, "activityId": snapshot, "studentId": lead["studentId"],
+                    "leadDocumentId": lead_id, "activityType": "Website saved rooms",
+                    "timestamp": datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M"),
+                    "performedBy": {"userId": "website-sync", "name": "HearthAway website", "role": "system"},
+                    "description": ("Saved rooms: " + ", ".join(rooms)) if rooms else "No rooms currently saved.",
+                })
+            if lead_id and kind != "profile":
                 activity_id = f"website-{kind}-{source}"
                 labels = ("enquiry_type", "room_slug", "status", "country", "city", "university",
                           "move_in_window", "stay_duration", "budget_range", "accommodation_preference",
@@ -169,7 +186,7 @@ def import_all(db, apply):
                     "activityType": f"Website {kind}", "description": description,
                 })
             if lead_id and account:
-                fields = {"websiteAccountId": account}
+                fields = {"websiteAccountId": account, **additions}
                 if firebase_uid:
                     fields["firebaseUid"] = firebase_uid
                 tx.set(collection.document(lead_id), fields, merge=True)
