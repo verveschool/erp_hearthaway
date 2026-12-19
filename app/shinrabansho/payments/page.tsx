@@ -68,7 +68,8 @@ export default function Admin() {
   const [data, set] = useState<Data>(),
     [tab, show] = useState('Regions'),
     [msg, say] = useState(''),
-    [busy, wait] = useState(false),
+    [busy, wait] = useState(true),
+    [now, setNow] = useState(0),
     [draft, edit] = useState<Code>();
   async function load(action = '', body = {}) {
     wait(true);
@@ -76,6 +77,7 @@ export default function Admin() {
     try {
       if (action) await call(action, body);
       set(await call('regional-admin'));
+      setNow(Date.now());
       edit(undefined);
       if (action) say('Saved.');
     } catch (e) {
@@ -85,7 +87,19 @@ export default function Admin() {
     }
   }
   useEffect(() => {
-    void load();
+    let active = true;
+    void call('regional-admin')
+      .then((result: Data) => {
+        if (!active) return;
+        set(result);
+        setNow(Date.now());
+      })
+      .catch((e: unknown) => {
+        if (active) say(e instanceof Error ? e.message : 'Refresh and try again.');
+      })
+      .finally(() => { if (active) wait(false); });
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => { active = false; clearInterval(timer); };
   }, []);
   async function copy(url: string) {
     try {
@@ -255,7 +269,7 @@ export default function Admin() {
                     {c.code} · {c.slug} · {c.currency} {c.final / 100}
                   </b>
                   <span>
-                    {!c.active ? 'Off' : c.end && c.end <= Date.now() ? 'Expired' : 'Active'} ·{' '}
+                    {!c.active ? 'Off' : c.end && c.end <= now ? 'Expired' : 'Active'} ·{' '}
                     {c.paid} paid · {c.held} reserved · Limit {c.max ?? '∞'} ·{' '}
                     {c.end ? time(c.end) : 'No expiry'}
                   </span>
