@@ -17,6 +17,7 @@ concurrency:
 jobs:
   sync:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.WEBSITE_SYNC_ENABLED == 'true')
+    environment: website-student-sync
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
