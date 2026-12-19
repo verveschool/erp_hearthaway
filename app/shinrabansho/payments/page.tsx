@@ -45,6 +45,19 @@ type Data = {
   }[];
 };
 const base = 'https://hearthaway.com/pay';
+const demoPreview = process.env.NEXT_PUBLIC_PAY_DEMO_PREVIEW === '1';
+const demoData: Data = {
+  admin: true,
+  regions: [
+    { slug: 'uk', name: 'United Kingdom', fee: 29900, currency: 'GBP', revision: 'demo' },
+    { slug: 'europe', name: 'Europe', fee: 29900, currency: 'EUR', revision: 'demo' },
+    { slug: 'australia', name: 'Australia', fee: 59900, currency: 'AUD', revision: 'demo' },
+    { slug: 'uae', name: 'United Arab Emirates', fee: 139900, currency: 'AED', revision: 'demo' },
+  ],
+  codes: [],
+  rows: [],
+  history: [],
+};
 function generate() {
   return Array.from(
     crypto.getRandomValues(new Uint8Array(8)),
@@ -72,6 +85,11 @@ export default function Admin() {
     [now, setNow] = useState(0),
     [draft, edit] = useState<Code>();
   async function load(action = '', body = {}) {
+    if (demoPreview) {
+      wait(false);
+      say(action ? 'Demo preview only. Changes are not saved.' : '');
+      return;
+    }
     wait(true);
     say('');
     try {
@@ -88,6 +106,12 @@ export default function Admin() {
   }
   useEffect(() => {
     let active = true;
+    if (demoPreview) {
+      set(demoData);
+      setNow(Date.now());
+      wait(false);
+      return () => { active = false; };
+    }
     void call('regional-admin')
       .then((result: Data) => {
         if (!active) return;
@@ -121,7 +145,9 @@ export default function Admin() {
         </button>
         <button onClick={() => void copy(base)}>Copy main link</button>
       </div>
-      <p>Test mode · Times in IST · Permanent URLs are for launch.</p>
+      <p>{demoPreview
+        ? 'Demo preview · sample configuration only. No payments are processed or changes saved.'
+        : 'Test mode · Times in IST · Permanent URLs are for launch.'}</p>
       <nav>
         {['Regions', 'Coupons', 'Transactions', 'Activity'].map((x) => (
           <button key={x} aria-pressed={x === tab} onClick={() => show(x)}>
