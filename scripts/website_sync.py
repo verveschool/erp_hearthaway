@@ -14,7 +14,8 @@ from uuid import UUID
 def rows(kind):
     # JSONB preserves the export contract without a project-wide API key.
     import psycopg
-    with psycopg.connect(os.environ["WEBSITE_SUPABASE_DSN"], connect_timeout=15) as connection:
+    with psycopg.connect(os.environ["WEBSITE_SUPABASE_DSN"], connect_timeout=15,
+                         sslmode="verify-full", sslrootcert=os.environ["WEBSITE_SUPABASE_CA_CERT"]) as connection:
         connection.read_only = True
         with connection.cursor() as cursor:
             cursor.execute("""
