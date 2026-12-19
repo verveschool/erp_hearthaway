@@ -47,7 +47,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     const actor = await staff(ctx, req);
     await throttle(db, actor.uid, 120);
     if (['regional-admin', 'offer-save', 'region-save'].includes(action)) {
-      check(actor.admin || actor.role === 'finance', 'Administrator or finance access required.');
+      check(actor.admin || actor.role === 'finance' || (action === 'regional-admin' && actor.role === 'management'), 'Administrator, finance, or management access required.');
       if (action !== 'regional-admin') return reply(await edit(db, actor, action, data));
       const [regions, codes, requests, history] = await Promise.all([
         catalog(db),
