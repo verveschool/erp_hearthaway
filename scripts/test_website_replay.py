@@ -38,11 +38,20 @@ class Replay(TestCase):
                          enquiry=[row('enquiry','chat',email='TEST@example.invalid',phone='+44 123456789'),
                                   row('enquiry','match',email='test@example.invalid',phone='44123456789')],
                          booking=[row('booking','booking',room_slug='a')])
-    def run_sync(self):
+    def run_sync(self, excluded=()):
         fs = SimpleNamespace(transactional=lambda f:f, SERVER_TIMESTAMP='now')
         with mock.patch.dict('sys.modules', {'google.cloud': SimpleNamespace(firestore=fs), 'google':SimpleNamespace()}), \
              mock.patch.object(sync,'rows',side_effect=self.rows.get), redirect_stdout(StringIO()):
-            sync.import_all(self.store,True)
+            sync.import_all(self.store,True,excluded)
+    def test_excluded_account_never_creates_records(self):
+        self.run_sync(excluded={"account"})
+        self.assertEqual(self.store.docs, {})
+
+    def test_uuid_exclusion_parser(self):
+        self.assertEqual(sync.excluded_accounts("00000000-0000-4000-8000-000000000000, "), {"00000000-0000-4000-8000-000000000000"})
+        with self.assertRaises(ValueError):
+            sync.excluded_accounts("not-a-uuid")
+
     def test_replay_and_unsave(self):
         self.run_sync()
         before=deepcopy(self.store.docs)

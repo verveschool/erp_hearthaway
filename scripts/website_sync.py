@@ -8,22 +8,29 @@ import os
 import re
 import secrets
 import time
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from uuid import UUID
 
 
 def rows(kind):
-    offset = 0
-    while True:
-        query = urlencode(dict(kind=f"eq.{kind}", order="source_id", limit=200, offset=offset))
-        url = os.environ["WEBSITE_SUPABASE_URL"].rstrip("/") + "/rest/v1/erp_student_activity?" + query
-        key = os.environ["WEBSITE_SUPABASE_SERVICE_KEY"]
-        with urlopen(Request(url, headers={"apikey": key, "Authorization": "Bearer " + key}), timeout=30) as res:
-            page = json.load(res)
-        if not page:
-            return
-        yield from page
-        offset += len(page)
+    # JSONB preserves the export contract without a project-wide API key.
+    import psycopg
+    with psycopg.connect(os.environ["WEBSITE_SUPABASE_DSN"], connect_timeout=15) as connection:
+        connection.read_only = True
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT jsonb_build_object(
+                    'kind', kind, 'source_id', source_id,
+                    'account_id', account_id, 'updated_at', updated_at,
+                    'details', details)
+                FROM public.erp_student_activity
+                WHERE kind = %s ORDER BY source_id
+            """, (kind,))
+            for (row,) in cursor:
+                yield row
+
+
+def excluded_accounts(raw):
+    return {str(UUID(value.strip())) for value in raw.split(",") if value.strip()}
 
 
 def identity(data):
@@ -86,7 +93,7 @@ def resolve_activity(contact, account, profiles, leads, previous):
     return state, lead
 
 
-def import_all(db, apply):
+def import_all(db, apply, excluded=()):
     from google.cloud import firestore
     profiles = {}
     profile_versions = {}
@@ -232,6 +239,9 @@ def import_all(db, apply):
 
     for kind in ("profile", "enquiry", "booking"):
         for row in rows(kind):
+            if row["account_id"] in excluded:
+                totals["excluded_test_account"] += 1
+                continue
             if kind == "profile":
                 profiles[row["account_id"]] = row["details"]
                 profile_versions[row["account_id"]] = row["updated_at"]
@@ -247,4 +257,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with open("firebase-applet-config.json") as f:
         config = json.load(f)
-    import_all(firestore.Client(project=config["projectId"], database=config["firestoreDatabaseId"]), args.apply)
+    excluded = excluded_accounts(os.environ["WEBSITE_SYNC_EXCLUDED_ACCOUNT_IDS"])
+    if not excluded:
+        parser.error("The test-account exclusion list must not be empty")
+    import_all(firestore.Client(project=config["projectId"], database=config["firestoreDatabaseId"]), args.apply, excluded)

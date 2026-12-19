@@ -10,12 +10,14 @@ on:
     - cron: '13,43 * * * *'
 permissions:
   contents: read
+  id-token: write
 concurrency:
   group: website-student-sync
   cancel-in-progress: false
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || vars.WEBSITE_SYNC_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.WEBSITE_SYNC_ENABLED == 'true')
+    environment: website-student-sync
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -23,14 +25,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install google-cloud-firestore==2.21.0
+      - run: pip install google-cloud-firestore==2.21.0 'psycopg[binary]==3.2.9'
       - uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.WEBSITE_SYNC_FIREBASE_CREDENTIALS }}
+          project_id: astral-thunder-kf6jr
+          workload_identity_provider: projects/353342354616/locations/global/workloadIdentityPools/hearthaway-crm-sync/providers/github-erp-main
       - name: Import website activity
         env:
-          WEBSITE_SUPABASE_URL: ${{ vars.WEBSITE_SUPABASE_URL }}
-          WEBSITE_SUPABASE_SERVICE_KEY: ${{ secrets.WEBSITE_SUPABASE_SERVICE_KEY }}
+          WEBSITE_SUPABASE_DSN: ${{ secrets.WEBSITE_SUPABASE_DSN }}
+          WEBSITE_SYNC_EXCLUDED_ACCOUNT_IDS: ${{ secrets.WEBSITE_SYNC_EXCLUDED_ACCOUNT_IDS }}
           APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
         run: |
           if [ "$APPLY" = "true" ]; then
