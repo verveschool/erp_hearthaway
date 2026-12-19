@@ -791,6 +791,8 @@ export function HearthAwayProvider({ children }: { children: React.ReactNode }) 
     const role = resolvedRole;
 
     const isInternal = internalRole === 'admin' || internalRole === 'management';
+    if (path === '/shinrabansho/payments') return {allowed:internalRole==='admin'||hasFinanceRole, requiredRoles:['admin','finance']};
+    if (path === '/collections') return {allowed: isInternal || hasFinanceRole, requiredRoles: ['admin','management','finance']};
     if (['/payments', '/bookings', '/commission'].includes(path) || path.startsWith('/finance') || path.startsWith('/internal/finance')) {
       const allowed = internalRole === 'admin' || hasFinanceRole;
       return { allowed, requiredRoles: ['admin', 'finance'], reason: allowed ? undefined : 'insufficient_role' };

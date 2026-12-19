@@ -1,0 +1,79 @@
+.hareg {
+  color: #14264d;
+  max-width: 1120px;
+  margin: auto;
+  padding: 18px;
+}
+.hareg h1 {
+  font-size: 28px;
+  font-weight: 750;
+  margin-right: auto;
+}
+.hareg nav,
+.hareg form,
+.hareg article,
+.hareg .tools {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.hareg nav {
+  margin: 22px 0;
+}
+.hareg form,
+.hareg article {
+  justify-content: space-between;
+  background: white;
+  border: 1px solid #e3e9f4;
+  border-radius: 14px;
+  margin: 12px 0;
+  padding: 18px;
+}
+.hareg form > div {
+  width: 220px;
+}
+.hareg p,
+.hareg label {
+  color: #53627e;
+  font-size: 14px;
+}
+.hareg input:not([type='checkbox']),
+.hareg select,
+.hareg button {
+  display: block;
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: 1px solid #ced8eb;
+  color: #01329c;
+  background: white;
+}
+.hareg input[type='number'] {
+  width: 122px;
+}
+.hareg button {
+  cursor: pointer;
+  font-weight: 650;
+}
+.hareg button[aria-pressed='true'],
+.hareg form button:not([type]) {
+  background: #01329c;
+  color: white;
+}
+.hareg pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hareg article > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hareg [role='status'] {
+  color: #01329c;
+  margin-bottom: 14px;
+}
+
+.hareg .coupon-presets { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
+.hareg .coupon-presets > div { padding: 14px; background: white; border: 1px solid #e3e9f4; border-radius: 12px; flex: 1; min-width: 220px; }
+.hareg .coupon-presets > div > div { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+.hareg .coupon-presets button { font-size: 13px; padding: 7px 10px; }

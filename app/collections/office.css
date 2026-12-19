@@ -1,0 +1,123 @@
+.office {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.office h1 {
+  font-weight: 800;
+  font-size: 24px;
+  flex: 1;
+}
+.office h2 {
+  margin: 20px 0 12px;
+  font-size: 18px;
+  font-weight: 800;
+}
+.office .bar,
+.office nav,
+.office form,
+.office .filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.office nav {
+  gap: 3px;
+  border-bottom: 1px solid #dedbd4;
+}
+.office button,
+.office summary {
+  font-weight: 700;
+  color: #01329c;
+  cursor: pointer;
+  padding: 9px;
+  border-radius: 7px;
+}
+.office button:hover,
+.office button[aria-current='true'] {
+  background: #e1e8f8;
+}
+.office .primary,
+.office form button {
+  background: #01329c;
+  color: #fff;
+  padding: 10px 14px;
+}
+.office button:disabled {
+  opacity: 0.5;
+}
+.office p {
+  margin: 8px 0;
+}
+.office [role='status'] {
+  color: #8b4010;
+}
+.office form,
+.office .metrics div,
+.office .scroll,
+.office details {
+  padding: 16px;
+  background: white;
+  border: 1px solid #e8e6e1;
+  border-radius: 10px;
+}
+.office form,
+.office .filters {
+  align-items: end;
+}
+.office label {
+  font-weight: 700;
+  font-size: 13px;
+  max-width: 100%;
+}
+.office input:not([type='checkbox']),
+.office select,
+.office textarea {
+  display: block;
+  margin-top: 4px;
+  padding: 8px;
+  background: white;
+  border: 1px solid #cbc8bf;
+  border-radius: 6px;
+  max-width: 100%;
+  font: inherit;
+  font-weight: 400;
+}
+.office input[type='checkbox'] {
+  margin: 8px;
+}
+.office textarea {
+  width: 500px;
+  min-height: 130px;
+}
+.office .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+}
+.office .metrics b {
+  display: block;
+  margin-top: 6px;
+  font-size: 17px;
+}
+.office .scroll {
+  overflow: auto;
+}
+.office fieldset {
+  min-width: 0;
+}
+.office table {
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+}
+.office th,
+.office td {
+  padding: 10px;
+  min-width: 105px;
+  border-bottom: 1px solid #e8e6e1;
+}
+.office pre {
+  white-space: pre-wrap;
+}
