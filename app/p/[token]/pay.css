@@ -1,0 +1,242 @@
+.pay {
+  font:
+    500 15px/1.55 Manrope,
+    sans-serif;
+  color: #1a1a1a;
+  min-height: 100svh;
+  background: #f7f6f3;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.pay header,
+.paygrid {
+  width: min(100% - 80px, 1024px);
+  margin: auto;
+}
+.pay header,
+.pay .line,
+.pay .cta,
+.pay form,
+.pay header span,
+.pay .help,
+.pay .trust,
+.pay h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pay header,
+.pay .line {
+  justify-content: space-between;
+}
+.pay header {
+  padding: 19px 0;
+  border-bottom: 1px solid #dedbd4;
+}
+.pay header span,
+.pay .trust,
+.pay dt,
+.pay .terms {
+  color: #625f58;
+  font-size: 13px;
+}
+.paygrid {
+  display: grid;
+  grid-template-columns: 1fr minmax(410px, 47%);
+  gap: 7%;
+  padding: clamp(40px, 8vh, 92px) 0;
+}
+.pay section {
+  padding: 36px 0;
+}
+.pay .eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #01329c;
+  border-left: 4px solid #febb01;
+  padding-left: 10px;
+}
+.pay h1 {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin: 13px 0 30px;
+}
+.pay dt {
+  margin-top: 18px;
+}
+.pay dd {
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 3px;
+}
+.pay .help {
+  margin-top: 50px;
+  font-size: 14px;
+}
+.pay button,
+.pay a,
+.pay summary,
+.pay .help {
+  color: #01329c;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pay summary {
+  width: fit-content;
+  font-size: 14px;
+}
+.pay article {
+  padding: 32px 36px;
+  border: 1px solid #e8e6e1;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px #30291408;
+  align-self: start;
+}
+.pay h2 {
+  font-size: 21px;
+  letter-spacing: -0.025em;
+  font-weight: 800;
+  margin-bottom: 24px;
+}
+.pay .line {
+  margin: 13px 0;
+}
+.pay .saving {
+  color: #16704a;
+}
+.pay .rate {
+  margin: 22px 0 14px;
+  padding: 15px 0;
+  border-block: 1px solid #e8e6e1;
+  font-size: 14px;
+  font-weight: 700;
+}
+.pay small {
+  font-weight: 500;
+  color: #625f58;
+  font-size: 12px;
+}
+.pay strong {
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+.pay .cta {
+  width: 100%;
+  padding: 15px;
+  background: #01329c;
+  color: white;
+  border-radius: 9px;
+  justify-content: center;
+  margin: 20px 0 12px;
+  font-size: 16px;
+}
+.pay .cta:hover {
+  background: #00257a;
+}
+.pay .trust {
+  justify-content: center;
+}
+.pay .terms {
+  margin-top: 20px;
+  white-space: pre-wrap;
+}
+.pay .terms summary {
+  font-size: 13px;
+  color: inherit;
+}
+.pay p {
+  margin: 12px 0;
+}
+.pay [role='alert'] {
+  color: #a02a16;
+  font-size: 14px;
+}
+.pay input {
+  min-width: 0;
+  border: 1px solid #999;
+  border-radius: 6px;
+  padding: 8px;
+  flex: 1;
+}
+.pay form {
+  margin-top: 10px;
+}
+.pay button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+@media (max-width: 800px) {
+  .pay header,
+  .paygrid {
+    width: min(100% - 32px, 510px);
+  }
+  .pay header {
+    padding: 10px 0;
+  }
+  .pay header img {
+    width: 132px;
+  }
+  .pay header span {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .paygrid {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px 0 60px;
+    position: relative;
+  }
+  .pay section {
+    padding: 0 5px;
+  }
+  .pay h1 {
+    font-size: 24px;
+    margin: 5px 0 10px;
+  }
+  .pay dl {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 0 12px;
+  }
+  .pay dt {
+    grid-row: 1;
+    margin: 0;
+    font-size: 11px;
+  }
+  .pay dd {
+    font-size: 14px;
+  }
+  .pay .help {
+    position: absolute;
+    bottom: 20px;
+    margin: 0;
+  }
+  .pay article {
+    padding: 21px;
+    width: 100%;
+  }
+  .pay h2 {
+    font-size: 18px;
+    margin-bottom: 14px;
+  }
+  .pay .line {
+    font-size: 14px;
+    margin: 9px 0;
+  }
+  .pay .rate {
+    margin: 14px 0 8px;
+    padding: 10px 0;
+  }
+  .pay strong {
+    font-size: 24px;
+  }
+  .pay .cta {
+    margin-top: 12px;
+  }
+}

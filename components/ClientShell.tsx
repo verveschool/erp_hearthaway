@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import {usePathname} from 'next/navigation';
 import { HearthAwayProvider } from '@/lib/context';
 import { Navbar } from '@/components/Navbar';
 import { StudentDetailDrawer } from '@/components/StudentDetailDrawer';
@@ -9,6 +10,7 @@ import { LoginModal } from '@/components/LoginModal';
 import Image from 'next/image';
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
+  if (usePathname().startsWith('/p/')) return <>{children}</>;
   return (
     <HearthAwayProvider>
       <div className="ha-shell font-sans antialiased flex flex-col selection:bg-[#FCC20A] selection:text-[#1A1A1A]">

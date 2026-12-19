@@ -83,6 +83,7 @@ export function Navbar() {
 
   const isInternal = internalRole === 'admin' || internalRole === 'management';
   const navItems = [];
+  if ((process.env.NEXT_PUBLIC_FIREBASE_MODE === "emulator" || process.env.NEXT_PUBLIC_ONLINE_PAYMENTS === "1") && (isInternal || currentUser.role === "finance")) navItems.push({name:"Online payments",href:"/collections",icon:CreditCard,active:pathname==="/collections"});
   if (isInternal) navItems.push(
     { name: 'Sales', href: '/sales', icon: Briefcase, active: pathname.startsWith('/sales') },
     { name: 'Partners', href: '/partners', icon: Users, active: pathname.startsWith('/partners') },
