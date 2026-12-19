@@ -1,0 +1,9 @@
+# Staff reminder email (inactive until explicitly started)
+
+This standalone Apps Script targets the production CRM database. A git merge cannot start it. Keep the staging preview separate. Run `node scripts/email-sender/test.mjs` for synthetic checks without network access.
+
+Use only a private, approved sender account. Copy Code.gs and appsscript.json to a separate project, run testBatching, then checkProduction. The latter reads production counts and available quota. Verify the eligible staff directory and sender before running activate once. The Google account remains visible under the display name. Replies go to duggal@hearthaway.com. The datastore OAuth scope is broad. The code only makes read queries. Never grant editor access to untrusted users.
+
+Check the time trigger and Executions log. Run pause to disable future delivery. A five-minute poll groups five-minute windows per recipient, so expect about five to ten minutes plus scheduler delays. The sender skips historical assignments at startup and looks back one hour for missed events. ISO UTC schedules and India date-only values are queried directly. The legacy two-hour convention requires a parseable creation timestamp. A morning scan during the 9 am IST hour includes older outstanding items. Staff eligibility uses CRM profile status, effective role and lead directory, not separate Firebase Auth status. Check that revoked users are disabled in CRM.
+
+A lock serializes runs. Claims are saved before sending to avoid duplicate retries, so failed mail requires manual review. The sender respects remaining Google quota and caps attempted recipients at 100 per IST day. There is no delivery guarantee. Check Firestore usage, Apps Script runtime, failures and mail quota during rollout. The 1,000-document per query guard fails closed. Monitor volume before scaling. The CRM queue remains available independently.
