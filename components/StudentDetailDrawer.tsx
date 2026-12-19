@@ -1,4 +1,5 @@
 'use client';
+import { auth } from "@/lib/firebase";
 
 import { LeadFieldSelect } from './LeadFieldSelect';
 import { normalizeLeadPhone, leadWhatsAppTarget } from '@/lib/lead-phone';
@@ -358,6 +359,7 @@ function StudentDetail({ student, embedded, onClose, registerLeaveGuard }: {
         formData.append('uploadedBy', currentUser.displayName);
 
         const uploadRes = await fetch('/api/upload', {
+          headers: { Authorization: 'Bearer ' + await auth.currentUser?.getIdToken(), 'X-Student-Id': student.id },
           method: 'POST',
           body: formData,
         });

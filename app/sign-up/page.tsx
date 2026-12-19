@@ -117,7 +117,7 @@ export default function SignUpPage() {
             <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto" />
             <h3 className="text-sm font-bold text-emerald-900">Account created</h3>
             <p className="text-xs text-emerald-800 leading-relaxed">
-              Your account is ready.
+              Your partner account is awaiting administrator approval.
             </p>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 border border-emerald-300 px-3 py-1 text-[11px] font-semibold text-emerald-800">
               <Clock className="h-3 w-3" />
@@ -153,7 +153,7 @@ export default function SignUpPage() {
 
             </div>
 
-            <p className="text-sm text-ha-secondary">This creates a partner account. Internal access is provisioned by an administrator.</p>
+            <p className="text-sm text-ha-secondary">This requests a partner account. An administrator must approve it before workspace access is granted.</p>
 
             {/* User Details */}
             <div className="space-y-3">

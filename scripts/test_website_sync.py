@@ -31,6 +31,23 @@ class WebsiteMatching(unittest.TestCase):
         other = dict(self.lead, websiteAccountId="different")
         self.assertEqual(resolve_activity(self.contact, "account", profiles, [other], "old"), ("review", None))
 
+    def test_firebase_identity_and_conflicts(self):
+        profiles = {"account": dict(self.contact, firebase_uid="firebase-uid")}
+        linked = dict(self.lead, websiteAccountId="account", firebaseUid="firebase-uid")
+        self.assertEqual(resolve_activity(self.contact, "account", profiles, [linked], None),
+                         ("linked", linked))
+        wrong_uid = dict(linked, firebaseUid="other")
+        self.assertEqual(resolve_activity(self.contact, "account", profiles, [wrong_uid], None),
+                         ("review", None))
+        wrong_account = dict(linked, websiteAccountId="other")
+        self.assertEqual(resolve_activity(self.contact, "account", profiles, [wrong_account], None),
+                         ("review", None))
+        wrong_email = dict(self.contact, email="different@example.invalid")
+        self.assertEqual(resolve_activity(wrong_email, "account", profiles, [linked], None),
+                         ("review", None))
+        self.assertEqual(resolve_activity(self.contact, "account", profiles, [linked, self.lead], None),
+                         ("review", None))
+
 
 if __name__ == "__main__":
     unittest.main()

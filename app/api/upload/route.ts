@@ -1,3 +1,4 @@
+import production from '@/firebase-applet-config.json';
 import { NextRequest, NextResponse } from 'next/server';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
@@ -16,6 +17,21 @@ const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
 
 export async function POST(req: NextRequest) {
   try {
+    // Firestore evaluates the same live approval, role and ownership rules as the drawer.
+    const authorization = req.headers.get('authorization') || '';
+    const id = req.headers.get('x-student-id') || '';
+    if (!authorization.startsWith('Bearer ') || !/^[a-zA-Z0-9_-]{1,150}$/.test(id)) {
+      return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+    }
+    const mode = process.env.NEXT_PUBLIC_FIREBASE_MODE || 'production';
+    const local = mode === 'emulator';
+    const config = local ? { projectId: 'demo-hearthaway-qa', firestoreDatabaseId: '(default)' }
+      : mode === 'production' ? production : JSON.parse(process.env.NEXT_PUBLIC_FIREBASE_STAGING_CONFIG || '{}');
+    const store = local ? 'http://127.0.0.1:48081' : 'https://firestore.googleapis.com';
+    const allowed = await fetch(store + '/v1/projects/' + config.projectId + '/databases/' +
+      config.firestoreDatabaseId + '/documents/students/' + id + '?mask.fieldPaths=studentId',
+      { headers: { authorization }, cache: 'no-store' });
+    if (!allowed.ok) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
     const formData = await req.formData();
     const files = formData.getAll('files') as File[];
     const uploadedBy = (formData.get('uploadedBy') as string) || 'Authorized Staff';
@@ -47,7 +63,7 @@ export async function POST(req: NextRequest) {
       const isAllowedMime = ALLOWED_MIME_TYPES.has(mimeType);
       const isAllowedExt = ALLOWED_EXTENSIONS.has(ext);
 
-      if (!isAllowedMime && !isAllowedExt) {
+      if (!isAllowedMime || !isAllowedExt) {
         return NextResponse.json(
           {
             error: `Unsupported file format for "${originalName}". Only JPG, PNG, WEBP, and PDF documents are supported.`,
