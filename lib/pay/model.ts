@@ -65,7 +65,7 @@ export type Sale = {
   studentId: string;
   seller: string;
   service: string;
-  currency: z.infer<typeof currency>;
+  currency: string;
   fee: number;
   limit: number;
   manual: number;
@@ -84,6 +84,8 @@ export type Quote = {
   markup: number;
 };
 export type RecordPay = Sale & {
+  region?: string;
+  revision?: string;
   id: string;
   nonce: string;
   name: string;
@@ -117,7 +119,7 @@ export function discount(s: Sale, c?: Coupon, used = 0, personal = 0) {
         c.start <= Date.now() &&
         c.end > Date.now() &&
         c.services.includes(s.service) &&
-        c.currencies.includes(s.currency) &&
+        c.currencies.some((value) => value === s.currency) &&
         (!c.student || c.student === s.student) &&
         (!c.seller || c.seller === s.seller) &&
         used < c.max &&

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { check, code, key, price, type RecordPay, type Settings } from './model';
 import { audit, decode, gateway, gatewayKey, secret, status, valid, type DB } from './server';
+import { reserveRegional } from './regions';
 import { validate } from './office';
 const body = z.object({
   token: z.string(),
@@ -37,10 +38,13 @@ function view(r: RecordPay) {
   };
 }
 async function fx(currency: string) {
-  const res = await fetch('https://api.frankfurter.dev/v2/rate/' + currency + '/INR?providers=ECB', {
-    cache: 'no-store',
-    signal: AbortSignal.timeout(7000),
-  });
+  const res = await fetch(
+    'https://api.frankfurter.dev/v2/rate/' + currency + '/INR?providers=ECB',
+    {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(7000),
+    },
+  );
   check(res.ok, 'Exchange rate unavailable. Please retry.');
   const rate = await res.json();
   const age = Date.now() - Date.parse(rate.date);
@@ -89,7 +93,11 @@ export async function checkout(db: DB, action: string, data: unknown) {
       'This request is no longer available. Refresh to check its status.',
     );
     if (reviewing) {
-      check(!row.order && (!x.code || (!row.coupon && !row.manual)), 'A discount is already applied.');
+      check(!row.region);
+      check(
+        !row.order && (!x.code || (!row.coupon && !row.manual)),
+        'A discount is already applied.',
+      );
       const cfg = (await t.get(db.doc('payConfig/current'))).data() as Settings;
       const selected = row.coupon || x.code || '';
       const discount = await validate(db, t, row, selected);
@@ -114,7 +122,9 @@ export async function checkout(db: DB, action: string, data: unknown) {
     if (!row.order) {
       gatewayKey();
       secret('RAZORPAY_KEY_SECRET');
-      const discount = await validate(db, t, row, q.code, true);
+      const discount = row.region
+        ? await reserveRegional(db, t, row)
+        : await validate(db, t, row, q.code, true);
       check(discount === q.discount, 'Discount changed. Review a new quote.');
       t.update(ref, { creating: true });
       audit(db, t, id, 'customer', 'Order reserved', q);

@@ -1,3 +1,4 @@
+import { captureRegional } from './regions';
 import { audit, hash, secret, valid, type DB } from './server';
 import { check, key, type RecordPay } from './model';
 export async function webhook(db: DB, raw: string, signature: string) {
@@ -59,6 +60,7 @@ export async function webhook(db: DB, raw: string, signature: string) {
           });
       } else {
         check(entity.status === 'captured' && entity.captured === true && !r.payment);
+        await captureRegional(db, t, r);
         t.create(db.doc('payTransactions/' + payment), { id, order: r.order, at, amount: q.total });
         t.update(ref, {
           payment,
