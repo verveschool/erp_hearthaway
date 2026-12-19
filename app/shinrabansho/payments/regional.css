@@ -72,3 +72,8 @@
   color: #01329c;
   margin-bottom: 14px;
 }
+
+.hareg .coupon-presets { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
+.hareg .coupon-presets > div { padding: 14px; background: white; border: 1px solid #e3e9f4; border-radius: 12px; flex: 1; min-width: 220px; }
+.hareg .coupon-presets > div > div { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+.hareg .coupon-presets button { font-size: 13px; padding: 7px 10px; }

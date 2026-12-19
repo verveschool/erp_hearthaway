@@ -40,7 +40,8 @@ type Region = z.infer<typeof config>;
 type Offer = z.infer<typeof offer> & { currency: string; held: number; paid: number };
 const initial: Region[] = region.options.map((slug, i) => ({
   slug,
-  fee: i < 2 ? 30000 : null,
+  // Approved regional defaults in minor units. Stored admin overrides take precedence.
+  fee: [29900, 29900, 59900, 49900, 39900, 139900][i],
   currency: currency.options[[0, 1, 2, 7, 4, 6][i]],
   revision: '',
 }));

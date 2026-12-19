@@ -76,13 +76,24 @@ async function main() {
     regions.map((r) => r.slug),
     ['uk', 'europe', 'australia', 'asia-pacific', 'north-america', 'uae'],
   );
-  assert.equal((await quote()).quote.subtotal, 30000);
-  assert.equal((await quote('', 'europe')).currency, 'EUR');
-  for (const r of regions.slice(2)) {
-    await assert.rejects(quote('', r.slug));
-    await edit(db, admin, 'region-save', { ...r, fee: 12000 });
-    assert.equal((await quote('', r.slug)).quote.subtotal, 12000);
+  assert.deepEqual(regions.map(r => r.fee), [29900, 29900, 59900, 49900, 39900, 139900]);
+  assert.deepEqual(regions.map(r => r.currency), ['GBP', 'EUR', 'AUD', 'SGD', 'USD', 'AED']);
+  for (const r of regions) {
+    assert.equal((await quote('', r.slug)).quote.subtotal, r.fee);
   }
+  for (const slug of ['uk', 'europe', 'north-america']) {
+    for (const final of [10000,15000,20000,25000]) {
+      const code = 'PRESET_' + slug.toUpperCase().replace('-', '_') + '_' + final;
+      await edit(db, admin, 'offer-save', {code,slug,final,end:null,max:1,active:true,revision:''});
+      assert.equal((await quote(code, slug)).quote.subtotal, final);
+    }
+  }
+  const disabled = regions.find(r => r.slug === 'australia');
+  await edit(db, admin, 'region-save', {...disabled,fee:null});
+  await assert.rejects(quote('', 'australia'));
+  const current = (await catalog(db)).find(r => r.slug === 'australia');
+  await edit(db, admin, 'region-save', {...current,fee:59900});
+  assert.equal((await quote('', 'australia')).quote.subtotal,59900);
   await assert.rejects(quote('', 'bad'));
   await assert.rejects(
     staff({ db, auth: { verifyIdToken: async () => null } }, new Request('https://example.com')),

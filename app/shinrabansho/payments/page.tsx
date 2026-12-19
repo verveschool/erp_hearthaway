@@ -101,6 +101,9 @@ export default function Admin() {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => { active = false; clearInterval(timer); };
   }, []);
+  function newCoupon(slug: string, final: number) {
+    edit({ code: generate(), slug, currency: '', final, end: null, max: null, paid: 0, held: 0, active: true, revision: '' });
+  }
   async function copy(url: string) {
     try {
       await navigator.clipboard.writeText(url);
@@ -179,24 +182,23 @@ export default function Admin() {
           {tab === 'Coupons' && (
             <>
               {data.admin && (
-                <button
-                  onClick={() =>
-                    edit({
-                      code: generate(),
-                      slug: 'uk',
-                      currency: '',
-                      final: 0,
-                      end: null,
-                      max: null,
-                      paid: 0,
-                      held: 0,
-                      active: true,
-                      revision: '',
-                    })
-                  }
-                >
-                  Generate coupon
-                </button>
+                <>
+                  <button onClick={() => newCoupon('uk', 0)}>Generate custom coupon</button>
+                  <div className="coupon-presets">
+                    {data.regions.filter((r) => ['uk', 'europe', 'north-america'].includes(r.slug) && ['GBP', 'EUR', 'USD'].includes(r.currency)).map((r) => (
+                      <div key={r.slug}>
+                        <b>{r.currency} · Fixed final price</b>
+                        <div>
+                          {[100, 150, 200, 250].filter((value) => r.fee && value * 100 < r.fee).map((value) => (
+                            <button key={value} onClick={() => newCoupon(r.slug, value * 100)}>
+                              {r.currency} {value}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
               {draft && (
                 <form
