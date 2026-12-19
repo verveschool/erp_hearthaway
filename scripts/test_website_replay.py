@@ -17,7 +17,7 @@ class Store:
         ref = SimpleNamespace(id=key.split('/')[-1], path=key, to_dict=lambda: deepcopy(self.docs.get(key)))
         ref.get = lambda **kw: ref
         return ref
-    def transaction(self):
+    def transaction(self, **kwargs):
         return self
     def create(self, ref, data):
         assert ref.path not in self.docs
@@ -57,6 +57,17 @@ class Replay(TestCase):
         self.rows['profile'][0]['details']['saved_rooms']=[]
         self.run_sync()
         self.assertEqual(self.store.docs['activities/website-saved-account']['description'],'No rooms currently saved.')
+    def test_verified_email_only_and_tombstone(self):
+        self.store.docs['students/old'] = dict(studentId='old', email=' TEST@example.invalid ')
+        self.run_sync()
+        self.assertEqual(self.store.docs['students/old']['firebaseUid'], 'uid')
+        self.assertEqual(len(list(self.store.collection('websiteIdentity').stream())), 3)
+        del self.store.docs['students/old']
+        self.rows['profile'][0]['details']['saved_rooms'] = []
+        self.run_sync()
+        self.assertEqual(self.store.docs['websiteContacts/profile-account']['state'], 'review')
+        self.assertFalse(list(self.store.collection('students').stream()))
+
     def test_existing_lead_keeps_owner(self):
         self.store.docs['students/original']=dict(studentId='old',email=self.profile['email'],phone='44123456789',leadOwnerId='owner')
         self.run_sync()

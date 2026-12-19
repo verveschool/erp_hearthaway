@@ -1,11 +1,13 @@
 """Import HearthAway website activity. Run with --apply to commit changes."""
 import argparse
+from hashlib import sha256
 from collections import Counter
 from datetime import datetime, timezone
 import json
 import os
 import re
 import secrets
+import time
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -43,7 +45,10 @@ def match(contact, leads, account, firebase_uid=None):
                 return "review", None
             if (linked or uid_linked) and firebase_uid and other_email and other_email != email:
                 return "review", None
-            if not linked and not uid_linked and (not email or email != other_email or not phone or phone != other_phone):
+            if not linked and not uid_linked and (
+                    not email or email != other_email
+                    or (phone and other_phone and phone != other_phone)
+                    or (not firebase_uid and not (phone and other_phone))):
                 return "review", None
             if lead.get("archivalStatus") in ("Archived", "Flagged For Archival") or lead.get("isTestRecord"):
                 return "review", None
@@ -71,9 +76,6 @@ def resolve_activity(contact, account, profiles, leads, previous):
         # An authenticated enquiry may supply a different callback number. Never
         # let it bypass a conflicting match on the original account phone.
         baseline, original = match(profiles[account], leads, account, firebase_uid)
-        if baseline == "review" and not identity(profiles[account])[1]:
-            # A verified email plus the enquiry phone can resolve an email-only hit.
-            baseline = "partial"
         if baseline == "review":
             return "review", None
     state, lead = match(contact, leads, account, firebase_uid)
@@ -91,6 +93,8 @@ def import_all(db, apply):
     totals = Counter()
     # Keep the dry run consistent with the order of writes within an import.
     simulated = [] if apply else [dict(s.to_dict(), id=s.id) for s in db.collection("students").stream()]
+    archived = [dict(s.to_dict(), id=s.id, archivalStatus="Archived")
+                for s in db.collection("archivedStudents").stream()]
     lock = db.document("leadOperations/intake")
 
     def persist(tx, row):
@@ -116,7 +120,20 @@ def import_all(db, apply):
         leads = simulated
         if apply:
             leads = [dict(s.to_dict(), id=s.id) for s in collection.stream(transaction=tx)]
-        state, lead = resolve_activity(contact, account, profiles, leads, previous)
+        state, lead = resolve_activity(contact, account, profiles, leads + archived, previous)
+        # Reserve both directions in the same transaction as the lead write.
+        # A missing/archived lead must not free its public account for reuse.
+        reservations = []
+        if firebase_uid and apply:
+            for kind_key, value in (("uid", firebase_uid), ("account", account),
+                                    ("email", identity(profile)[0])):
+                index = db.document("websiteIdentity/" + kind_key + "-" + sha256(value.encode()).hexdigest())
+                bound = index.get(transaction=tx).to_dict()
+                if bound and (not lead or bound.get("leadId") != lead["id"]
+                              or bound.get("firebaseUid") != firebase_uid
+                              or bound.get("websiteAccountId") != account):
+                    state, lead = "review", None
+                reservations.append(index)
         lead_id = lead["id"] if lead else None
         if state == "new":
             lead_ref = collection.document()
@@ -162,6 +179,9 @@ def import_all(db, apply):
                 lead["firebaseUid"] = firebase_uid
         if apply:
             if lead_id and firebase_uid:
+                for index in reservations:
+                    tx.set(index, {"leadId": lead_id, "studentId": lead["studentId"],
+                                   "firebaseUid": firebase_uid, "websiteAccountId": account})
                 # One current snapshot per website account, including after the last unsave.
                 rooms = profile.get("saved_rooms", [])
                 snapshot = "website-saved-" + account
@@ -198,12 +218,24 @@ def import_all(db, apply):
         return state
 
     write_row = firestore.transactional(persist)
+    def commit_row(row):
+        # Synchronized Firestore retries can keep taking the same read locks.
+        # Restart the entire transaction with jitter after a contention abort.
+        for attempt in range(8):
+            try:
+                return write_row(db.transaction(max_attempts=1), row)
+            except ValueError as error:
+                from google.api_core.exceptions import Aborted
+                if attempt == 7 or not isinstance(error.__cause__, Aborted):
+                    raise
+                time.sleep(secrets.randbelow(1000) / 1000 * min(2 ** attempt, 8))
+
     for kind in ("profile", "enquiry", "booking"):
         for row in rows(kind):
             if kind == "profile":
                 profiles[row["account_id"]] = row["details"]
                 profile_versions[row["account_id"]] = row["updated_at"]
-            state = write_row(db.transaction(), row) if apply else persist(None, row)
+            state = commit_row(row) if apply else persist(None, row)
             totals[state] += 1
     print(json.dumps(totals, sort_keys=True))
 
