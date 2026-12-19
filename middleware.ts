@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 export function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const dedicated = req.nextUrl.hostname === 'pay.hearthaway.com' || process.env.PAY_ONLY === '1';
+  // Next can construct nextUrl from the bind address behind a reverse proxy.
+  const host = req.headers.get('host')?.split(':')[0].toLowerCase().replace(/\.$/, '');
+  const dedicated =
+    host === 'pay.hearthaway.com' ||
+    req.nextUrl.hostname === 'pay.hearthaway.com' ||
+    process.env.PAY_ONLY === '1';
   if (
     dedicated &&
-    !/^\/(p\/|pay\/|_next\/static\/|api\/pay\/(read|quote|order|verify|webhook)$|favicon.png$|brand\/(lato|manrope)\/)/.test(
+    !/^\/(p\/|pay\/|_next\/static\/|api\/pay\/(read|quote|order|verify|webhook)$|favicon\.png$|brand\/(lato|manrope)\/)/.test(
       path,
     )
   )

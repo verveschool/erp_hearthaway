@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { NextRequest } from 'next/server';
+import { middleware } from '../middleware';
 import assert from 'node:assert/strict';
 import { price, discount, type Sale, type Coupon } from '../lib/pay/model';
 import { connect, link, decode, sign } from '../lib/pay/server';
@@ -178,4 +180,23 @@ test('Firestore order, redemption, signature, event and refund invariants', asyn
   assert.equal((await read()).status, 'Refunded');
   await office(db, admin, 'cancel', { id: decode(z) });
   await assert.rejects(q(z));
+});
+
+test('payment hostname serves only checkout, gateway endpoints and public assets', () => {
+  const route = (path: string, host = 'pay.hearthaway.com') =>
+    middleware(new NextRequest('http://127.0.0.1:4329' + path, { headers: { host } }));
+  for (const path of ['/', '/collections', '/sales', '/api/pay/list', '/api/store', '/api/pay/refund']) {
+    assert.equal(route(path).status, 404);
+  }
+  for (const path of [
+    '/pay/logo.png',
+    '/brand/manrope/latin.woff2',
+    '/api/pay/read',
+    '/api/pay/webhook',
+    '/p/example',
+  ]) {
+    assert.equal(route(path).status, 200);
+  }
+  assert.equal(route('/p/example').headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(route('/collections', 'localhost').status, 200);
 });
