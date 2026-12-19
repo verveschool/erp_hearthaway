@@ -7,12 +7,12 @@ import { audit, decode, link, type DB } from './server';
 const names = {
   uk: 'United Kingdom',
   europe: 'Europe',
-  australia: 'Australia & New Zealand',
+  australia: 'Australia',
   'asia-pacific': 'Asia Pacific',
   'north-america': 'North America',
-  uae: 'UAE & Dubai',
+  uae: 'United Arab Emirates',
 };
-const region = z.enum(['uk', 'europe', 'australia', 'asia-pacific', 'north-america', 'uae']);
+const region = z.enum(['uk', 'europe', 'australia', 'uae']);
 const currency = z.enum(['GBP', 'EUR', 'AUD', 'NZD', 'USD', 'CAD', 'AED', 'SGD', 'HKD', 'INR']);
 const amount = z.number().int().min(100).max(10000000);
 const revision = z.string().max(40);
@@ -38,22 +38,25 @@ const input = z.object({
 });
 type Region = z.infer<typeof config>;
 type Offer = z.infer<typeof offer> & { currency: string; held: number; paid: number };
-const initial: Region[] = region.options.map((slug, i) => ({
-  slug,
-  // Approved regional defaults in minor units. Stored admin overrides take precedence.
-  fee: [29900, 29900, 59900, 49900, 39900, 139900][i],
-  currency: currency.options[[0, 1, 2, 7, 4, 6][i]],
-  revision: '',
-}));
+const initial: Region[] = [
+  { slug: 'uk', currency: 'GBP', fee: 29900, revision: '' },
+  { slug: 'europe', currency: 'EUR', fee: 29900, revision: '' },
+  { slug: 'australia', currency: 'AUD', fee: 59900, revision: '' },
+  { slug: 'uae', currency: 'AED', fee: 139900, revision: '' },
+];
 const refFor = (db: DB, slug: string) => db.doc('payRegions/' + slug);
 async function readRegion(db: DB, t: Transaction, slug: string) {
   const doc = await t.get(refFor(db, slug));
-  return config.parse(doc.data() ?? initial.find((x) => x.slug === slug));
+  const active = initial.find((x) => x.slug === slug);
+  check(active, 'This destination is no longer available.');
+  const saved = config.parse(doc.data() ?? active);
+  return { ...saved, currency: active.currency };
 }
 export async function catalog(db: DB) {
   const docs = await db.getAll(...initial.map((x) => refFor(db, x.slug)));
   return docs.map((doc, i) => ({
     ...config.parse(doc.data() ?? initial[i]),
+    currency: initial[i].currency,
     name: names[initial[i].slug],
   }));
 }
@@ -68,7 +71,9 @@ export async function edit(
     const next = randomUUID();
     if (action === 'region-save') {
       const x = config.parse(data),
-        before = await readRegion(db, t, x.slug);
+        before = await readRegion(db, t, x.slug),
+        fixed = initial.find((r) => r.slug === x.slug);
+      check(fixed && x.currency === fixed.currency, 'Currency is fixed for this destination.');
       check(before.revision === x.revision, 'Reload the latest prices.');
       const after = { ...x, revision: next };
       t.set(refFor(db, x.slug), after);
@@ -82,6 +87,10 @@ export async function edit(
       check(
         (old?.revision ?? '') === x.revision && (!old || old.slug === x.slug),
         'Code exists or changed. Refresh and retry.',
+      );
+      check(
+        (x.slug !== 'uk' && x.slug !== 'europe') || [10000, 15000, 20000, 25000].includes(x.final),
+        'UK and Europe coupons must end at 100, 150, 200 or 250 in their local currency.',
       );
       check(
         !x.active ||
